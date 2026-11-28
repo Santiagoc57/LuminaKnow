@@ -549,7 +549,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     // Un artículo suele tener una ruta con título («/blog/como-construir-una-mente»); una herramienta o un repo, no.
     looksLikeArticle ||= !url.hostname.includes("github.com") && (slug.split(/[-_]/).length >= 4 || /\/(blog|post|posts|article|articles|news|p|noticias|opinion)\//.test(url.pathname));
   } catch { /* enlace local */ }
-  if ((articleLength < 1_200 || !looksLikeArticle) && !translated) {
+  if (articleLength < 1_200 || !looksLikeArticle) {
     return <div className="lv-web-stage">
       <figure className="lv-browser-frame">
         <div className="lv-browser-bar"><i /><i /><i /><span>{sourceHost(video)}</span><RegenerateCover video={video} onDone={onCoverChanged} /></div>
@@ -563,7 +563,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
   return <div className="lv-reading lv-article">
     <ReaderControls />
     <SnapshotNote video={video} />
-    {artwork && <img className="lv-hero" src={artwork} alt="" referrerPolicy="no-referrer" />}
+    {artwork && <div className="lv-hero-wrap"><img className="lv-hero" src={artwork} alt="" referrerPolicy="no-referrer" /><RegenerateCover video={video} onDone={onCoverChanged} /></div>}
     <p className="lv-site">{sourceHost(video)}</p>
     <h1>{video.title}</h1>
     {video.channel && <p className="lv-byline">{video.channel}</p>}

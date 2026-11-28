@@ -3036,3 +3036,6 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .answer-text h4 { margin: 16px 0 6px; font-size: 14.5px; font-weight: 650; }
 .answer-text ol { margin: 0 0 12px; padding-left: 20px; }
 .answer-text li { margin-bottom: 6px; }
+.lv-hero-wrap { position: relative; }
+.lv-hero-wrap .lv-browser-regen { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 99px; background: rgba(255,255,255,.92); color: #2b2723; box-shadow: 0 1px 4px rgba(0,0,0,.18); opacity: 0; transition: opacity .15s; }
+.lv-hero-wrap:hover .lv-browser-regen, .lv-hero-wrap .lv-browser-regen.busy { opacity: 1; }
