@@ -1197,6 +1197,27 @@ export function LuminaApp({ initialSurface = "home", initialConversationId = nul
     const timer = window.setTimeout(() => void loadDetail(), 0);
     return () => window.clearTimeout(timer);
   }, [loadDetail, data]);
+  // Lo que guardas desde fuera (extensión, celular, Telegram, carpetas, el otro Mac) aparece solo, sin recargar.
+  const libraryVersion = useRef("");
+  const hasData = Boolean(data);
+  useEffect(() => {
+    if (!hasData) return;
+    let stopped = false;
+    const check = async () => {
+      if (stopped || document.visibilityState !== "visible") return;
+      try {
+        const { version } = await jsonRequest<{ version: string }>("/api/library/version");
+        if (libraryVersion.current && version !== libraryVersion.current) void loadBootstrap();
+        libraryVersion.current = version;
+      } catch { /* sin conexión: se reintenta */ }
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), 6000);
+    const wake = () => void check();
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
+    return () => { stopped = true; window.clearInterval(timer); window.removeEventListener("focus", wake); document.removeEventListener("visibilitychange", wake); };
+  }, [hasData, loadBootstrap]);
   useEffect(() => {
     if (!data?.videos.some((video) => video.status !== "saved" && video.status !== "ready" && video.status !== "needs_transcript" && video.status !== "failed")) return;
     const timer = window.setInterval(() => { void loadBootstrap(); }, 4000);
