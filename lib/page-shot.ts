@@ -40,3 +40,31 @@ export async function shareImage(url: string): Promise<Uint8Array | null> {
     return image.ok ? new Uint8Array(await image.arrayBuffer()) : null;
   } catch { return null; }
 }
+
+// Respaldo: si al guardar una web la extensión no mandó su captura (Firefox sin permiso, clic derecho, celular,
+// Telegram…), LUMINA toma la suya unos segundos después. Las redes, videos, películas y productos conservan su imagen.
+const KEEP_OWN_IMAGE = /(^|\.)(x\.com|twitter\.com|reddit\.com|youtube\.com|youtu\.be|instagram\.com|facebook\.com|tiktok\.com|vimeo\.com)$/;
+export function ensureScreenshotCover(videoId: string, delayMs = 20_000) {
+  const timer = setTimeout(() => void (async () => {
+    const { getDb, refreshVideoSearch } = await import("./db");
+    const { saveMedia, sniffImage } = await import("./media");
+    const { makeId } = await import("./utils");
+    const db = getDb();
+    const row = db.prepare("SELECT url, thumbnail_url AS thumb, source_type AS type FROM videos WHERE id = ?").get(videoId) as { url: string; thumb: string; type: string } | undefined;
+    if (!row || row.type !== "web" || /^\/api\/media\/cover_/.test(row.thumb || "")) return;
+    const meta = db.prepare("SELECT metadata_json AS json FROM source_items WHERE video_id = ? AND ordinal = 0").get(videoId) as { json: string } | undefined;
+    if (meta && /"sourceKind":"(movie|product|substack)"/.test(meta.json)) return;
+    try { if (KEEP_OWN_IMAGE.test(new URL(row.url).hostname.replace(/^www\./, ""))) return; } catch { return; }
+    const bytes = await screenshotPage(row.url);
+    const kind = bytes ? sniffImage(bytes) : null;
+    if (!bytes || !kind) return;
+    const { url } = saveMedia(makeId("cover"), bytes, kind);
+    db.transaction(() => {
+      db.prepare("UPDATE videos SET thumbnail_url = ?, updated_at = ? WHERE id = ?").run(url, new Date().toISOString(), videoId);
+      db.prepare("UPDATE source_items SET preview_url = ? WHERE video_id = ? AND ordinal = 0").run(url, videoId);
+    })();
+    refreshVideoSearch(videoId);
+    console.log(`[LUMINA] Portada tomada por LUMINA para ${row.url}`);
+  })().catch(() => undefined), delayMs);
+  timer.unref?.();
+}

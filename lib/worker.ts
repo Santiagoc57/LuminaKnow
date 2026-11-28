@@ -243,6 +243,7 @@ async function runWebArticleJob(jobId: string, videoId: string) {
     ));
   })();
   try { saveSnapshot(videoId, { title: article.title, url: article.url, byline: article.channel, html: article.readableHtml }); } catch { /* la copia es un extra: no frena el análisis */ }
+  if (!keptCover && !article.movie && !article.product) void import("./page-shot").then(({ ensureScreenshotCover }) => ensureScreenshotCover(videoId)).catch(() => undefined);
   const cues = article.sections.map((section, index) => ({ startSeconds: index, endSeconds: index, text: `${section.heading}\n${section.text}` }));
   await analyze(videoId, cues, article, "web");
   updateJob(jobId, "complete");
