@@ -39,7 +39,8 @@ export async function PUT(_: Request, context: { params: Promise<{ id: string }>
     const db = getDb();
     const row = db.prepare("SELECT url FROM videos WHERE id = ?").get(id) as { url: string } | undefined;
     if (!row) return NextResponse.json({ error: "Fuente no encontrada." }, { status: 404 });
-    const { screenshotPage, shareImage } = await import("@/lib/page-shot");
+    const { screenshotPage, shareImage, dropFullPageShot } = await import("@/lib/page-shot");
+    dropFullPageShot(id);
     const bytes = (await screenshotPage(row.url)) ?? (await shareImage(row.url));
     const kind = bytes ? sniffImage(bytes) : null;
     if (!bytes || !kind) throw new Error("No se pudo tomar una nueva portada de esta página.");

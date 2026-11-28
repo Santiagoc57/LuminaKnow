@@ -3039,3 +3039,10 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-hero-wrap { position: relative; }
 .lv-hero-wrap .lv-browser-regen { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 99px; background: rgba(255,255,255,.92); color: #2b2723; box-shadow: 0 1px 4px rgba(0,0,0,.18); opacity: 0; transition: opacity .15s; }
 .lv-hero-wrap:hover .lv-browser-regen, .lv-hero-wrap .lv-browser-regen.busy { opacity: 1; }
+
+/* Web completa con scroll dentro del marco */
+.lv-browser-scroll { max-height: min(74vh, 900px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.lv-browser-scroll img { display: block; width: 100%; height: auto; }
+.lv-browser-frame .lv-browser-scroll { max-height: calc(100vh - 220px); }
+.lv-browser-frame .lv-browser-scroll img { max-height: none; object-fit: initial; }
+.lv-browser-frame .lv-browser-scroll:not(.full) img { max-height: calc(100vh - 220px); object-fit: cover; object-position: top; }

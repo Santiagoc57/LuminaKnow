@@ -244,6 +244,8 @@ async function runWebArticleJob(jobId: string, videoId: string) {
   })();
   try { saveSnapshot(videoId, { title: article.title, url: article.url, byline: article.channel, html: article.readableHtml }); } catch { /* la copia es un extra: no frena el análisis */ }
   if (!keptCover && !article.movie && !article.product) void import("./page-shot").then(({ ensureScreenshotCover }) => ensureScreenshotCover(videoId)).catch(() => undefined);
+  // La página completa (para bajar dentro del marco) se prepara en segundo plano.
+  if (!article.movie && !article.product && article.sourceKind !== "substack") { const pageUrl = article.url; setTimeout(() => void import("./page-shot").then(({ fullPageShot }) => fullPageShot(videoId, pageUrl)).catch(() => undefined), 30_000).unref?.(); }
   const cues = article.sections.map((section, index) => ({ startSeconds: index, endSeconds: index, text: `${section.heading}\n${section.text}` }));
   await analyze(videoId, cues, article, "web");
   updateJob(jobId, "complete");

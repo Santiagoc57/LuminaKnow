@@ -553,7 +553,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     return <div className="lv-web-stage">
       <figure className="lv-browser-frame">
         <div className="lv-browser-bar"><i /><i /><i /><span>{sourceHost(video)}</span><RegenerateCover video={video} onDone={onCoverChanged} /></div>
-        {artwork ? <img src={artwork} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <div className="lv-browser-empty"><strong>{video.title}</strong>{video.description && <p>{video.description}</p>}</div>}
+        {artwork ? <FullPage video={video} cover={artwork} /> : <div className="lv-browser-empty"><strong>{video.title}</strong>{video.description && <p>{video.description}</p>}</div>}
         <a className="lv-browser-open" href={video.url} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Abrir {sourceHost(video)}</a>
       </figure>
       <SnapshotNote video={video} />
@@ -1455,6 +1455,16 @@ export function MosaicCard({ video, onOpen, selected = false, selecting = false,
       : isQuote ? <span className="lv-tile-quote">{accent.label && <b className={`lv-tile-mark ${video.summary?.headline ? "with-title" : ""}`}>{video.summary?.headline ? <span>{video.summary.headline}</span> : <em>{accent.label}</em>}</b>}<span className="lv-tile-quote-text">{text.slice(0, 420)}</span></span>
         : <span className="lv-tile-title"><small>{accent.label && <b className="lv-tile-mark">{accent.label}</b>}{sourceHost(video)}</small><strong>{video.title}</strong><span>{sourcePreview(video).slice(0, 150)}</span></span>}
     <span className="lv-tile-caption"><span>{artwork || isQuote ? video.title : sourceHost(video)}</span>{onMenu && <button type="button" className="lv-tile-dots" aria-label={`Más acciones para ${video.title}`} onClick={(event) => { event.stopPropagation(); const box = event.currentTarget.getBoundingClientRect(); onMenu(box.left, box.bottom + 4); }}><MoreHorizontal size={15} /></button>}</span>
+  </div>;
+}
+
+// La web entera dentro del marco (como mymind): primero la portada y, cuando está lista, la página completa con scroll.
+function FullPage({ video, cover }: { video: AppVideo; cover: string }) {
+  const [full, setFull] = useState(false);
+  const fullSrc = `/api/videos/${video.id}/page-shot?v=${encodeURIComponent(video.thumbnailUrl.slice(-24))}`;
+  return <div className={`lv-browser-scroll ${full ? "full" : ""}`}>
+    {!full && <img src={cover} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} />}
+    <img key={fullSrc} className="lv-browser-full" src={fullSrc} alt="" onLoad={() => setFull(true)} style={full ? undefined : { display: "none" }} />
   </div>;
 }
 

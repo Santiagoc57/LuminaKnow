@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -68,3 +68,86 @@ export function ensureScreenshotCover(videoId: string, delayMs = 20_000) {
   })().catch(() => undefined), delayMs);
   timer.unref?.();
 }
+
+// ---- Página completa (como mymind): se puede bajar dentro del marco de la web ----
+// Se habla con Chrome por su protocolo (sin dependencias): ventana de 1280×800 y captura de todo lo que mide la página.
+
+const MAX_HEIGHT = 9000;
+
+async function chromeFullPage(url: string): Promise<Buffer | null> {
+  const browser = BROWSERS.find((candidate) => fs.existsSync(candidate));
+  if (!browser || !/^https?:\/\//i.test(url)) return null;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lumina-page-"));
+  const child = spawn(browser, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${dir}`, "--remote-debugging-pipe", "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+  const input = child.stdio[3] as NodeJS.WritableStream;
+  const output = child.stdio[4] as NodeJS.ReadableStream;
+  let nextId = 0;
+  let buffer = "";
+  const waiting = new Map<number, (value: { result?: Record<string, unknown>; error?: unknown }) => void>();
+  const events: Array<(method: string) => void> = [];
+  output.on("data", (chunk: Buffer) => {
+    buffer += chunk.toString("utf8");
+    let end: number;
+    while ((end = buffer.indexOf("\0")) >= 0) {
+      const message = JSON.parse(buffer.slice(0, end)) as { id?: number; method?: string; result?: Record<string, unknown>; error?: unknown };
+      buffer = buffer.slice(end + 1);
+      if (message.id !== undefined) { waiting.get(message.id)?.(message); waiting.delete(message.id); }
+      else if (message.method) events.forEach((listener) => listener(message.method!));
+    }
+  });
+  const send = (method: string, params: Record<string, unknown> = {}, sessionId?: string) => new Promise<Record<string, unknown>>((resolve, reject) => {
+    const id = ++nextId;
+    waiting.set(id, (message) => message.error ? reject(new Error(JSON.stringify(message.error))) : resolve(message.result ?? {}));
+    input.write(`${JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })}\0`);
+  });
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  try {
+    return await Promise.race([
+      (async () => {
+        const { targetId } = await send("Target.createTarget", { url: "about:blank" }) as { targetId: string };
+        const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true }) as { sessionId: string };
+        await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }, sessionId);
+        await send("Page.enable", {}, sessionId);
+        const loaded = new Promise<void>((resolve) => events.push((method) => { if (method === "Page.loadEventFired") resolve(); }));
+        await send("Page.navigate", { url }, sessionId);
+        await Promise.race([loaded, wait(15_000)]);
+        // Baja poco a poco para que carguen las imágenes perezosas, y vuelve arriba.
+        await send("Runtime.evaluate", { expression: `(async () => { for (let y = 0; y < Math.min(document.documentElement.scrollHeight, ${MAX_HEIGHT}); y += 700) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } window.scrollTo(0, 0); })()`, awaitPromise: true }, sessionId).catch(() => undefined);
+        await wait(1200);
+        const metrics = await send("Page.getLayoutMetrics", {}, sessionId) as { cssContentSize?: { height: number } };
+        const height = Math.max(800, Math.min(MAX_HEIGHT, Math.round(metrics.cssContentSize?.height || 800)));
+        const shot = await send("Page.captureScreenshot", { format: "jpeg", quality: 80, captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1280, height, scale: 1 } }, sessionId) as { data?: string };
+        return shot.data ? Buffer.from(shot.data, "base64") : null;
+      })(),
+      wait(60_000).then(() => null),
+    ]);
+  } catch { return null; }
+  finally {
+    child.kill("SIGKILL");
+    // Chrome tarda un momento en soltar su carpeta temporal.
+    setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* se limpia en otra ocasión */ } }, 3000).unref();
+  }
+}
+
+function pageShotPath(videoId: string) {
+  const dataDir = process.env.LUMINA_DATA_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "data");
+  const dir = path.join(dataDir, "pageshots");
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, `${videoId.replace(/[^a-zA-Z0-9_]/g, "")}.webp`);
+}
+
+const pendingShots = new Map<string, Promise<Buffer | null>>();
+export function fullPageShot(videoId: string, url: string, options: { refresh?: boolean } = {}) {
+  const file = pageShotPath(videoId);
+  if (!options.refresh && fs.existsSync(file)) return Promise.resolve(fs.readFileSync(/* turbopackIgnore: true */ file));
+  if (!pendingShots.has(file)) pendingShots.set(file, (async () => {
+    const jpeg = await chromeFullPage(url);
+    if (!jpeg) return null;
+    const sharp = (await import("sharp")).default;
+    const bytes = await sharp(jpeg).resize({ width: 1000 }).webp({ quality: 72 }).toBuffer();
+    fs.writeFileSync(file, bytes);
+    return bytes;
+  })().catch(() => null).finally(() => pendingShots.delete(file)));
+  return pendingShots.get(file)!;
+}
+export function dropFullPageShot(videoId: string) { fs.rmSync(pageShotPath(videoId), { force: true }); }
