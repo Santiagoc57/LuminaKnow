@@ -513,7 +513,10 @@
 
   async function start() {
     if ("serviceWorker" in navigator && window.isSecureContext) {
-      try { await navigator.serviceWorker.register("/m/sw.js", { scope: "/m/" }); } catch { /* sin modo sin conexión */ }
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      // Si llega una versión nueva de la app, se recarga sola una vez para mostrarla.
+      navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !start.reloaded) { start.reloaded = true; location.reload(); } });
+      try { const registration = await navigator.serviceWorker.register("/m/sw.js", { scope: "/m/" }); void registration.update(); } catch { /* sin modo sin conexión */ }
       navigator.serviceWorker.addEventListener("message", (event) => { if (event.data && event.data.type === "flushed") void render(); });
     }
     const params = new URLSearchParams(location.search);
