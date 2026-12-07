@@ -123,12 +123,50 @@
     });
   }
 
+  // Barra de abajo, al alcance del pulgar, con «+» en el centro para guardar.
+  const ICON = {
+    library: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>',
+    ask: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
+    inbox: '<svg viewBox="0 0 24 24"><path d="M4 13l2.5-8h11L20 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h4.5l1 2.5h5l1-2.5H20"/></svg>',
+  };
   function tabs(queueCount) {
-    return `<nav class="tabs" role="tablist">
-      <button role="tab" class="${view.tab === "library" ? "active" : ""}" data-tab="library" aria-selected="${view.tab === "library"}">Biblioteca</button>
-      <button role="tab" class="${view.tab === "ask" ? "active" : ""}" data-tab="ask" aria-selected="${view.tab === "ask"}">Preguntar</button>
-      <button role="tab" class="${view.tab === "inbox" ? "active" : ""}" data-tab="inbox" aria-selected="${view.tab === "inbox"}">Bandeja${queueCount ? ` <span class="badge">${queueCount}</span>` : ""}</button>
-    </nav>`;
+    const tab = (id, label) => `<button role="tab" class="${view.tab === id ? "active" : ""}" data-tab="${id}" aria-selected="${view.tab === id}">${ICON[id]}<span>${label}</span>${id === "inbox" && queueCount ? `<b class="badge">${queueCount}</b>` : ""}</button>`;
+    return `<nav class="dock" role="tablist">${tab("library", "Biblioteca")}<button class="dock-add" id="add" aria-label="Guardar algo">+</button>${tab("ask", "Preguntar")}${tab("inbox", "Bandeja")}</nav>`;
+  }
+
+  function addSheet() {
+    const box = document.createElement("div");
+    box.className = "add-sheet";
+    box.innerHTML = `<div class="add-panel" role="dialog" aria-label="Guardar en LUMINA">
+      <label class="add-opt"><span>📷</span><div><strong>Escanear o tomar foto</strong><small>Un libro, una nota, una pizarra: LUMINA lee el texto</small></div><input type="file" accept="image/*" capture="environment" hidden data-files></label>
+      <label class="add-opt"><span>🖼</span><div><strong>Capturas y fotos</strong><small>Elige una o varias de tu galería</small></div><input type="file" accept="image/*" multiple hidden data-files></label>
+      <button class="add-opt" data-paste><span>🔗</span><div><strong>Pegar enlace</strong><small>Tweet, TikTok, web… lo que copiaste</small></div></button>
+      <button class="add-opt" data-note><span>✎</span><div><strong>Nota rápida</strong><small>Una idea antes de que se escape</small></div></button>
+      <form class="add-note" hidden><textarea rows="4" placeholder="Escribe tu idea…"></textarea><button>Guardar nota</button></form>
+    </div>`;
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    box.addEventListener("click", (event) => { if (event.target === box) close(); });
+    const done = async (count, message) => { if (!count) return; close(); toast(message); await sendNow(); };
+    box.querySelectorAll("[data-files]").forEach((input) => input.addEventListener("change", async () => {
+      const files = [...input.files];
+      const count = await core.enqueueShare({ files });
+      await done(count, count === 1 ? "Guardando en LUMINA…" : `Guardando ${count} imágenes…`);
+    }));
+    box.querySelector("[data-paste]").addEventListener("click", async () => {
+      let text = "";
+      try { text = await navigator.clipboard.readText(); } catch { text = ""; }
+      if (!core.firstUrl(text)) text = window.prompt("Pega el enlace", text) || "";
+      if (!core.firstUrl(text)) { if (text) toast("No encontré un enlace en eso."); return; }
+      await done(await core.enqueueShare({ text }), "Guardando enlace…");
+    });
+    const form = box.querySelector(".add-note");
+    box.querySelector("[data-note]").addEventListener("click", () => { form.hidden = false; form.querySelector("textarea").focus(); });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const text = form.querySelector("textarea").value.trim();
+      if (text) await done(await core.enqueueShare({ text }), "Nota guardada");
+    });
   }
 
   // ---------- Biblioteca ----------
@@ -207,6 +245,12 @@
       if (!url) continue;
       element.dataset.painted = "1";
       element.style.backgroundImage = `url("${url}")`;
+      // En el mosaico, cada portada con su forma real (vertical, cuadrada…), como en mymind.
+      if (element.classList.contains("cover")) {
+        const probe = new Image();
+        probe.onload = () => { const ratio = probe.naturalWidth / probe.naturalHeight; if (ratio) element.style.aspectRatio = String(Math.min(1.9, Math.max(0.56, ratio))); };
+        probe.src = url;
+      }
     }
   }
 
@@ -415,15 +459,8 @@
             <span class="actions">${item.error ? `<button class="link" data-retry="${item.id}">Reintentar</button>` : ""}<button class="link" data-remove="${item.id}">Quitar</button></span>
           </div></div>`).join("")}</div>
           <div class="row" style="margin-top:12px"><button id="send">Enviar ahora</button></div>`
-          : `<div class="card empty">Nada pendiente. Comparte una foto, una captura o un enlace y elige <b>LUMINA</b>.</div>`}
+          : `<div class="card empty">Nada pendiente. Comparte una foto, una captura o un enlace y elige <b>LUMINA</b>, o toca <b>+</b>.</div>`}
         ${pendingOps ? `<p class="muted" style="margin-top:10px">${pendingOps === 1 ? "1 cambio" : `${pendingOps} cambios`} de tu biblioteca se enviarán al volver a casa.</p>` : ""}
-      </section>
-      <section>
-        <h2>Añadir desde aquí</h2>
-        <div class="row">
-          <label class="button soft">Elegir fotos<input id="pick" type="file" accept="image/*" multiple hidden></label>
-          <button class="soft" id="paste">Pegar enlace</button>
-        </div>
       </section>
       ${sent.length ? `<section><h2>Enviado hace poco</h2><div class="list">${sent.map((item) => `
         <div class="item"><span class="thumb">${item.kind === "image" ? "▣" : item.kind === "url" ? "↗" : "✎"}</span><div><strong>${escapeHtml(item.label)}</strong><small>${item.duplicate ? "Ya estaba en LUMINA" : "Guardado"} · ${ago(item.sentAt)}</small></div></div>`).join("")}</div></section>` : ""}
@@ -439,19 +476,6 @@
       if (item) await core.put("queue", { ...item, error: "" });
       await sendNow();
     }));
-    document.getElementById("pick").addEventListener("change", async (event) => {
-      const files = [...event.target.files];
-      event.target.value = "";
-      const count = await core.enqueueShare({ files });
-      if (count) { toast(count === 1 ? "Foto en la bandeja" : `${count} fotos en la bandeja`); await sendNow(); }
-    });
-    document.getElementById("paste").addEventListener("click", async () => {
-      let text = "";
-      try { text = await navigator.clipboard.readText(); } catch { text = ""; }
-      if (!core.firstUrl(text)) text = window.prompt("Pega el enlace", text) || "";
-      const count = await core.enqueueShare({ text });
-      if (count) { toast("En la bandeja"); await sendNow(); } else if (text) toast("No encontré un enlace en eso.");
-    });
     document.getElementById("unpair").addEventListener("click", async () => {
       if (!window.confirm("¿Desvincular este celular? Se borra la copia de tu biblioteca de este celular; lo que está en la bandeja se conserva.")) return;
       await core.forget();
@@ -463,7 +487,9 @@
   }
 
   function bindTabs() {
-    app.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => { view.tab = button.dataset.tab; void render(); }));
+    app.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => { view.tab = button.dataset.tab; window.scrollTo(0, 0); void render(); }));
+    const add = document.getElementById("add");
+    if (add) add.addEventListener("click", addSheet);
   }
 
   async function render() {
