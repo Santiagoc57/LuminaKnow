@@ -265,7 +265,7 @@
     const media = element.closest("video, canvas");
     if (media && !isYouTube && !isX) { const box = media.getBoundingClientRect(); if (box.width >= 240 && box.height >= 160) return { target: { kind: "page" }, box: media, label: "Guardar página" }; }
     const image = element.closest("img") || (element.matches?.("a, div, picture") ? element.querySelector?.(":scope > img, :scope > picture > img") : null);
-    if (image && !(isX && image.closest('[data-testid="Tweet-User-Avatar"]'))) {
+    if (image && !(isX && image.closest('[data-testid="Tweet-User-Avatar"], .x-avatar'))) {
       const rect = image.getBoundingClientRect();
       if (rect.width >= 140 && rect.height >= 100) {
         if (isYouTube) { const video = youtubeVideoLink(image); if (video) return { target: video, box: image }; }
@@ -535,8 +535,9 @@
 
   // ---------- Botón dentro de la barra de acciones de cada tweet ----------
   function decorateTweets() {
-    document.querySelectorAll('article[data-testid="tweet"]').forEach((article) => {
-      const bar = [...article.querySelectorAll('[role="group"]')].pop();
+    globalThis.LuminaPage.tweetArticles(document).forEach((article) => {
+      // La fila de acciones (responder, repostear, me gusta…) de este tweet, no la de uno citado dentro.
+      const bar = [...article.querySelectorAll('[role="group"]')].filter((group) => group.closest("article") === article).pop();
       if (!bar || bar.querySelector(".lumina-tweet-save")) return;
       const button = document.createElement("button");
       button.type = "button";
@@ -545,7 +546,7 @@
       button.setAttribute("aria-label", "Guardar en Lúmina");
       button.append(mark());
       button.style.cssText = "all: unset; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 999px; color: rgb(113,118,123); cursor: pointer;";
-      button.firstElementChild.style.cssText = "width: 19px; height: 19px;";
+      button.firstElementChild.style.cssText = "width: 19px; height: 19px; display: block; flex: none;";
       button.addEventListener("mouseenter", () => { button.style.background = "rgba(231,94,58,.12)"; button.style.color = "#e75e3a"; });
       button.addEventListener("mouseleave", () => { button.style.background = "transparent"; button.style.color = "rgb(113,118,123)"; });
       button.addEventListener("click", (event) => {
@@ -591,7 +592,7 @@
     button.textContent = "Detener";
     let idle = 0;
     while (!importer.stop && idle < 5) {
-      const fresh = [...document.querySelectorAll('article[data-testid="tweet"]')].map((article) => globalThis.LuminaPage.readTweet(article)).filter((data) => data && !importer.sent.has(data.url));
+      const fresh = globalThis.LuminaPage.tweetArticles(document).map((article) => globalThis.LuminaPage.readTweet(article)).filter((data) => data && !importer.sent.has(data.url));
       if (!fresh.length) idle += 1; else idle = 0;
       for (const data of fresh) {
         if (importer.stop) break;

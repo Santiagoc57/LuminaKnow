@@ -81,24 +81,52 @@
   }
 
   // ---------- X ----------
+  // X cambia su HTML seguido: antes marcaba todo con data-testid; la versión nueva (2026) ya no.
+  // Se buscan las dos formas: un tweet es un <article> con la fila de acciones y un enlace /status/.
+  const TWEET_LINK = /^\/[A-Za-z0-9_]+\/status\/\d+$/;
+  function isTweetArticle(article) {
+    if (article.matches('[data-testid="tweet"]')) return true;
+    return Boolean(article.querySelector('[role="group"]') && [...article.querySelectorAll('a[href*="/status/"]')].some((anchor) => TWEET_LINK.test(anchor.getAttribute("href") || "")));
+  }
+  function tweetArticles(root) {
+    const all = [...(root || document).querySelectorAll("article")].filter(isTweetArticle);
+    return all.filter((article) => !all.some((other) => other !== article && other.contains(article)));
+  }
+  // Solo lo que es de este tweet, no de un tweet citado dentro.
+  function own(article, selector) {
+    return [...article.querySelectorAll(selector)].filter((element) => { const inner = element.closest("article"); return !inner || inner === article; });
+  }
+
   function readTweetArticle(article) {
-    const link = [...article.querySelectorAll('a[href*="/status/"]')].find((anchor) => anchor.querySelector("time"));
+    const links = own(article, 'a[href*="/status/"]');
+    const link = links.find((anchor) => anchor.querySelector("time")) || links.find((anchor) => TWEET_LINK.test(anchor.getAttribute("href") || ""));
     const url = absolute(link?.getAttribute("href"));
     if (!url) return null;
-    const nameLines = (article.querySelector('[data-testid="User-Name"]')?.innerText || "").split("\n").map((line) => line.trim()).filter(Boolean);
-    const handle = (nameLines.find((line) => line.startsWith("@")) || "").replace(/^@/, "");
-    const name = nameLines[0] && !nameLines[0].startsWith("@") ? nameLines[0] : handle;
-    const photos = [...article.querySelectorAll('[data-testid="tweetPhoto"] img')].map((image) => httpUrl(image.currentSrc || image.src)).filter(Boolean);
-    const video = article.querySelector('[data-testid="videoPlayer"] video, [data-testid="videoComponent"] video');
+    let handle = "";
+    let name = "";
+    const nameBox = article.querySelector('[data-testid="User-Name"]');
+    if (nameBox) {
+      const nameLines = (nameBox.innerText || "").split("\n").map((line) => line.trim()).filter(Boolean);
+      handle = (nameLines.find((line) => line.startsWith("@")) || "").replace(/^@/, "");
+      name = nameLines[0] && !nameLines[0].startsWith("@") ? nameLines[0] : handle;
+    } else {
+      handle = (link.getAttribute("href").split("/")[1]) || "";
+      const profileLinks = own(article, `a[href="/${handle}"]`);
+      name = profileLinks.map((anchor) => anchor.innerText.trim()).find((text) => text && !text.startsWith("@")) || handle;
+    }
+    const photos = [...new Set(own(article, '[data-testid="tweetPhoto"] img, img[src*="pbs.twimg.com/media"]').map((image) => httpUrl(image.currentSrc || image.src)).filter(Boolean))];
+    const video = own(article, "video")[0];
     const poster = httpUrl(video?.getAttribute("poster") || "");
+    const textBox = own(article, '[data-testid="tweetText"]')[0] || own(article, "div[lang][dir=auto]")[0];
+    const avatar = article.querySelector('[data-testid="Tweet-User-Avatar"] img, .x-avatar img, img[src*="profile_images"]');
     return {
       externalId: (url.match(/status\/(\d+)/) || [])[1] || "",
       url: url.replace(/\/(photo|video|analytics)\/.*$/, ""),
       authorName: name,
       authorHandle: handle,
-      avatarUrl: httpUrl(article.querySelector('[data-testid="Tweet-User-Avatar"] img')?.src || ""),
-      text: clean(article.querySelector('[data-testid="tweetText"]')?.innerText || ""),
-      publishedAt: article.querySelector("time")?.getAttribute("datetime") || "",
+      avatarUrl: httpUrl(avatar?.src || ""),
+      text: clean(textBox?.innerText || ""),
+      publishedAt: own(article, "time")[0]?.getAttribute("datetime") || "",
       previewUrl: photos[0] || poster,
       photos,
       depth: 0,
@@ -129,7 +157,7 @@
   function readXThread(documentRef) {
     const id = (location.pathname.match(/status\/(\d+)/) || [])[1];
     if (!id) return null;
-    const items = [...documentRef.querySelectorAll('article[data-testid="tweet"]')].map(readTweetArticle).filter(Boolean);
+    const items = tweetArticles(documentRef).map(readTweetArticle).filter(Boolean);
     const startIndex = items.findIndex((item) => item.externalId === id);
     if (startIndex < 0) return null;
     const author = items[startIndex].authorHandle;
@@ -177,5 +205,5 @@
     return { kind: "facebook-post", url, title: firstLine.length > 110 ? `${firstLine.slice(0, 107).trim()}…` : firstLine, channel: author, description: text.slice(0, 3_000), imageUrl: photos[0] || "", publishedAt: "", items: [item] };
   }
 
-  root.LuminaPage = { readStructuredPage, readRedditComment, readTweet, readFacebookPost };
+  root.LuminaPage = { readStructuredPage, readRedditComment, readTweet, readFacebookPost, tweetArticles };
 })(globalThis);
