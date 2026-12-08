@@ -6,7 +6,7 @@
   const toastEl = document.getElementById("toast");
   const sheet = document.getElementById("sheet");
   const PAGE = 60;
-  let inboxUrls = [];
+  const inboxUrls = new Map();
   const thumbUrls = new Map();
   let connection = { state: "checking" };
   let library = null;
@@ -131,7 +131,7 @@
   };
   function tabs(queueCount) {
     const tab = (id, label) => `<button role="tab" class="${view.tab === id ? "active" : ""}" data-tab="${id}" aria-selected="${view.tab === id}">${ICON[id]}<span>${label}</span>${id === "inbox" && queueCount ? `<b class="badge">${queueCount}</b>` : ""}</button>`;
-    return `<nav class="dock" role="tablist">${tab("library", "Biblioteca")}<button class="dock-add" id="add" aria-label="Guardar algo">+</button>${tab("ask", "Preguntar")}${tab("inbox", "Bandeja")}</nav>`;
+    return `<nav class="dock" role="tablist">${tab("library", "Biblioteca")}${tab("ask", "Preguntar")}${tab("inbox", "Bandeja")}</nav><button class="dock-add" id="add" aria-label="Guardar algo">+</button>`;
   }
 
   function addSheet() {
@@ -442,12 +442,13 @@
   // ---------- Bandeja ----------
 
   async function inboxView(queue) {
-    inboxUrls.forEach((url) => URL.revokeObjectURL(url));
-    inboxUrls = [];
+    // Cada miniatura conserva su misma URL entre refrescos (si se recrea, la imagen parpadea).
+    const alive = new Set(queue.map((item) => item.id));
+    for (const [id, url] of inboxUrls) if (!alive.has(id)) { URL.revokeObjectURL(url); inboxUrls.delete(id); }
     const sent = (await core.list("sent")).sort((a, b) => b.sentAt - a.sentAt).slice(0, 12);
     const pendingOps = (await core.list("ops")).length;
     const thumb = (item) => {
-      if (item.kind === "image" && item.blob) { const url = URL.createObjectURL(item.blob); inboxUrls.push(url); return `<span class="thumb" style="background-image:url('${url}')"></span>`; }
+      if (item.kind === "image" && item.blob) { if (!inboxUrls.has(item.id)) inboxUrls.set(item.id, URL.createObjectURL(item.blob)); const url = inboxUrls.get(item.id); return `<span class="thumb" style="background-image:url('${url}')"></span>`; }
       return `<span class="thumb">${item.kind === "url" ? "↗" : "✎"}</span>`;
     };
     const label = (item) => item.kind === "image" ? (item.title || item.name || "Imagen") : item.kind === "url" ? (item.title || item.url) : item.text;
