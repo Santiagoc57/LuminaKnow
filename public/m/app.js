@@ -84,6 +84,7 @@
       if (result.sent) toast(result.sent === 1 ? "Enviado a tu Mac" : `${result.sent} enviados a tu Mac`);
       else if (result.state === "away" && result.pending) toast("Tu Mac no está al alcance. Queda en la bandeja.");
     }
+    inboxKey = ""; // el botón «Enviando…» debe volver a su estado
     await render();
     if (result && result.sent) setTimeout(() => void sync(), 1500);
   }
@@ -127,11 +128,12 @@
   const ICON = {
     library: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>',
     ask: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
     inbox: '<svg viewBox="0 0 24 24"><path d="M4 13l2.5-8h11L20 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h4.5l1 2.5h5l1-2.5H20"/></svg>',
   };
   function tabs(queueCount) {
     const tab = (id, label) => `<button role="tab" class="${view.tab === id ? "active" : ""}" data-tab="${id}" aria-selected="${view.tab === id}">${ICON[id]}<span>${label}</span>${id === "inbox" && queueCount ? `<b class="badge">${queueCount}</b>` : ""}</button>`;
-    return `<nav class="dock" role="tablist">${tab("library", "Biblioteca")}${tab("ask", "Preguntar")}${tab("inbox", "Bandeja")}</nav><button class="dock-add" id="add" aria-label="Guardar algo">+</button>`;
+    return `<nav class="dock" role="tablist">${tab("library", "Biblioteca")}${tab("search", "Buscar")}<button class="dock-add" id="add" aria-label="Guardar algo">+</button>${tab("ask", "Preguntar")}${tab("inbox", "Bandeja")}</nav>`;
   }
 
   function addSheet() {
@@ -441,7 +443,11 @@
 
   // ---------- Bandeja ----------
 
+  let inboxKey = "";
   async function inboxView(queue) {
+    const key = JSON.stringify([queue.map((item) => [item.id, item.error || ""]), (await core.list("sent")).length, (await core.list("ops")).length, connection.state]);
+    if (key === inboxKey && app.querySelector(".dock [data-tab=inbox].active")) return;
+    inboxKey = key;
     // Cada miniatura conserva su misma URL entre refrescos (si se recrea, la imagen parpadea).
     const alive = new Set(queue.map((item) => item.id));
     for (const [id, url] of inboxUrls) if (!alive.has(id)) { URL.revokeObjectURL(url); inboxUrls.delete(id); }
@@ -488,7 +494,13 @@
   }
 
   function bindTabs() {
-    app.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => { view.tab = button.dataset.tab; window.scrollTo(0, 0); void render(); }));
+    app.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", async () => {
+      const search = button.dataset.tab === "search";
+      view.tab = search ? "library" : button.dataset.tab;
+      window.scrollTo(0, 0);
+      await render();
+      if (search) { const input = document.getElementById("q"); if (input) input.focus(); }
+    }));
     const add = document.getElementById("add");
     if (add) add.addEventListener("click", addSheet);
   }
