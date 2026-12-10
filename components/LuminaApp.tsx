@@ -430,6 +430,29 @@ function AddVideoModal({ tags, onClose, onAdded }: { tags: LibraryTag[]; onClose
 }
 
 
+// Al pegar una clave de IA se prueba sola; con el campo vacío se prueba la que ya está guardada.
+function KeyCheck({ provider, value, stored }: { provider: "openai" | "gemini"; value: string; stored: boolean }) {
+  const [state, setState] = useState<{ status: "idle" | "checking" | "ok" | "bad"; message: string }>({ status: "idle", message: "" });
+  const run = useCallback(async (key: string) => {
+    setState({ status: "checking", message: "Probando…" });
+    try {
+      const result = await jsonRequest<{ ok: boolean; message: string }>("/api/settings/check-key", { method: "POST", body: JSON.stringify({ provider, key: key || undefined }) });
+      setState({ status: result.ok ? "ok" : "bad", message: result.message });
+    } catch { setState({ status: "bad", message: "No se pudo probar" }); }
+  }, [provider]);
+  useEffect(() => {
+    const key = value.trim();
+    if (key.length < 20) return;
+    const timer = window.setTimeout(() => void run(key), 500);
+    return () => window.clearTimeout(timer);
+  }, [value, run]);
+  if (!stored && value.trim().length < 20 && state.status === "idle") return null;
+  return <span className={`key-check ${state.status}`}>
+    {state.status === "checking" ? <LoaderCircle className="spin" size={13} /> : state.status === "ok" ? <Check size={13} /> : state.status === "bad" ? <CircleAlert size={13} /> : null}
+    {state.status === "idle" ? <button type="button" onClick={() => void run("")}>Probar la clave guardada</button> : state.message}
+  </span>;
+}
+
 function SettingsModal({ bootstrap, onClose, onSaved }: { bootstrap: Bootstrap; onClose: () => void; onSaved: () => void }) {
   const [geminiKey, setGeminiKey] = useState("");
   const [openaiKey, setOpenaiKey] = useState("");
@@ -479,10 +502,12 @@ function SettingsModal({ bootstrap, onClose, onSaved }: { bootstrap: Bootstrap; 
           <h3>Inteligencia artificial</h3>
           <label>Clave de Gemini <span>{bootstrap.hasGeminiKey ? (bootstrap.hasOpenAIKey ? "Configurada · respaldo y búsqueda" : "Configurada · proveedor principal") : "Opcional · respaldo gratuito"}</span>
             <input value={geminiKey} onChange={(event) => setGeminiKey(event.target.value)} type="password" placeholder={bootstrap.hasGeminiKey ? "••••••••••••••••" : "AIza…"} />
+            <KeyCheck provider="gemini" value={geminiKey} stored={Boolean(bootstrap.hasGeminiKey)} />
             <small><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Crear una clave gratuita en Google AI Studio</a></small>
           </label>
           <label>Clave de OpenAI <span>{bootstrap.hasOpenAIKey ? "Configurada · motor principal" : "Recomendada · resúmenes, imágenes y transcripción"}</span>
             <input value={openaiKey} onChange={(event) => setOpenaiKey(event.target.value)} type="password" placeholder={bootstrap.hasOpenAIKey ? "••••••••••••••••" : "sk-…"} />
+            <KeyCheck provider="openai" value={openaiKey} stored={Boolean(bootstrap.hasOpenAIKey)} />
           </label>
           <div className="budget-line"><span>Proveedor activo</span><strong>{bootstrap.aiProvider === "gemini" ? "Gemini 3.5 Flash-Lite" : bootstrap.aiProvider === "openai" ? "OpenAI · GPT-6 Luna + Nano" : "Sin configurar"}</strong></div>
           <label>Tope mensual estimado: <strong>US${budget}</strong>
