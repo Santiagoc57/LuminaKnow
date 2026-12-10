@@ -6,7 +6,7 @@ export function isProvisionalSummary(takeaways: unknown[] | undefined) {
   return (takeaways ?? []).some((text) => text === LOCAL_SUMMARY_NOTICE || text === RETRY_SUMMARY_NOTICE);
 }
 
-import type { KeyPoint, Summary, SummarySection } from "./types";
+import type { KeyPoint, Summary, SummarySection, SummaryTemplate } from "./types";
 
 type EvidenceChunk = { startSeconds: number; text: string };
 type RawSummary = {
@@ -104,6 +104,7 @@ export function normalizeSummary(raw: unknown, chunks: EvidenceChunk[] = []): Su
     keyPoints,
     chapters,
     takeaways: Array.isArray(value.takeaways) ? value.takeaways.filter((item): item is string => typeof item === "string") : [],
+    ...normalizeTemplate(extra.template),
   };
 }
 
@@ -112,4 +113,14 @@ export function summaryNeedsTimestampNormalization(raw: unknown) {
   const points = (raw as RawSummary).keyPoints;
   if (!Array.isArray(points)) return false;
   return !Array.isArray((raw as RawSummary).sections) || points.some((point) => typeof point === "string" || (point && typeof point === "object" && typeof (point as Record<string, unknown>).startSeconds !== "number"));
+}
+
+const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0) : [];
+function normalizeTemplate(raw: unknown): { template?: SummaryTemplate } {
+  if (!raw || typeof raw !== "object") return {};
+  const value = raw as Record<string, unknown>;
+  if (!["recipe", "workout", "article", "tutorial", "product"].includes(String(value.kind))) return {};
+  const items = Array.isArray(value.items) ? value.items.flatMap((item) => item && typeof item === "object" && typeof (item as Record<string, unknown>).name === "string" ? [{ name: String((item as Record<string, unknown>).name), detail: String((item as Record<string, unknown>).detail || "") }] : []) : [];
+  const template = { kind: value.kind as SummaryTemplate["kind"], facts: strings(value.facts), items, pros: strings(value.pros), cons: strings(value.cons) };
+  return template.facts.length || items.length || template.pros.length || template.cons.length ? { template } : {};
 }

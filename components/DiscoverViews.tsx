@@ -72,7 +72,7 @@ import { isProvisionalSummary } from "@/lib/summary";
 import { colorName as colorNameEs } from "@/lib/visual-colors";
 import { notePreview, quoteFromNote, type QuoteParts } from "@/lib/note-text";
 import { formatPrice } from "@/lib/web-product";
-import type { AppVideo, Highlight, LibraryCollection, LibraryTag, NoteConnection, SmartSpace } from "@/lib/types";
+import type { AppVideo, Highlight, LibraryCollection, LibraryTag, NoteConnection, SmartSpace, SummaryTemplate } from "@/lib/types";
 import { NoteBody, NoteConnections, NoteHistory, QuickNote } from "./NoteViews";
 import dynamic from "next/dynamic";
 
@@ -1009,6 +1009,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
       <div className="lv-tldr-head"><button onClick={() => setExpanded((current) => !current)} aria-expanded={expanded}><span><Sparkles size={13} /> Resumen</span><ChevronDown size={14} /></button><button className="lv-regenerate" disabled={busy} onClick={() => void patch("retry")} title="Regenerar el resumen y las etiquetas" aria-label="Regenerar"><RefreshCw size={12} /></button></div>
       {isProvisionalSummary(summary.takeaways) && <small className="lv-provisional">Resumen provisional: la IA no respondió al guardarlo. Pulsa ↻ para regenerarlo.</small>}
       <p onClick={() => setExpanded((current) => !current)} title={expanded ? "Ver menos" : "Ver más"}>{(summary.cardSummary || "").length > summary.gist.length ? summary.cardSummary : summary.gist}</p>
+      {summary.template && <TemplateCard template={summary.template} />}
       {expanded && <>
         {summary.keyPoints.length > 0 && <ul>{summary.keyPoints.map((point, index) => <li key={index}>{point.text}</li>)}</ul>}
       </>}
@@ -1935,4 +1936,24 @@ export function SerendipityWorkspace({ videos, catalog, collections, spaces, onS
     {undo && <div className="lv-toast"><Trash2 size={14} /> Archivada. <button onClick={() => void undoForget()}>Deshacer</button></div>}
     {openId && <DetailModal videoId={openId} catalog={catalog} collections={collections} spaces={spaces} onSearch={onSearch} onVibe={onVibe} onClose={() => setOpenId(null)} onOpenFull={onOpenFull} onAsk={onAsk} />}
   </main>;
+}
+
+// Plantilla según lo que es (receta, rutina, artículo, tutorial o producto): lo útil, listo para usar.
+const TEMPLATE_LABELS: Record<SummaryTemplate["kind"], { title: string; items: string; facts: string; pros: string; cons: string }> = {
+  recipe: { title: "Receta", items: "Ingredientes", facts: "Preparación", pros: "", cons: "" },
+  workout: { title: "Rutina", items: "Ejercicios", facts: "Indicaciones", pros: "", cons: "" },
+  article: { title: "Lo esencial", items: "Ideas centrales", facts: "Citas", pros: "Qué hacer con esto", cons: "" },
+  tutorial: { title: "Cómo hacerlo", items: "Necesitas", facts: "Pasos", pros: "", cons: "" },
+  product: { title: "Producto", items: "Alternativas", facts: "Datos", pros: "A favor", cons: "En contra" },
+};
+function TemplateCard({ template }: { template: SummaryTemplate }) {
+  const label = TEMPLATE_LABELS[template.kind];
+  const list = (title: string, rows: string[], ordered = false) => rows.length > 0 && title ? <div><h5>{title}</h5>{ordered ? <ol>{rows.map((row, index) => <li key={index}>{row.replace(/^\d+[.)]\s*/, "")}</li>)}</ol> : <ul>{rows.map((row, index) => <li key={index}>{row}</li>)}</ul>}</div> : null;
+  return <section className={`lv-template kind-${template.kind}`}>
+    <h4>{label.title}</h4>
+    {template.items.length > 0 && <div><h5>{label.items}</h5><ul className="lv-template-items">{template.items.map((item, index) => <li key={index}><b>{item.name}</b>{item.detail && <span>{item.detail}</span>}</li>)}</ul></div>}
+    {list(label.facts, template.facts, template.kind === "recipe" || template.kind === "tutorial")}
+    {list(label.pros, template.pros)}
+    {list(label.cons, template.cons)}
+  </section>;
 }

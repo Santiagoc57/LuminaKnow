@@ -28,7 +28,10 @@ export type Summary = {
   keyPoints: KeyPoint[];
   chapters: Array<{ title: string; startSeconds: number; summary: string }>;
   takeaways: string[];
+  template?: SummaryTemplate;
 };
+
+export type SummaryTemplate = { kind: "recipe" | "workout" | "article" | "tutorial" | "product"; facts: string[]; items: Array<{ name: string; detail: string }>; pros: string[]; cons: string[] };
 
 export type Citation = {
   startSeconds: number;

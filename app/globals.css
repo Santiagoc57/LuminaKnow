@@ -3131,3 +3131,15 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 @keyframes lv-working-flow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 :root[data-theme="dark"] .lv-tile.lv-tile-working { background: #22211e; }
 @media (prefers-reduced-motion: reduce) { .lv-tile.lv-tile-working::before, .lv-working-spin { animation: none; } }
+
+/* Plantilla por tipo (receta, rutina, artículo, tutorial, producto) */
+.lv-template { margin: 14px 0 4px; padding: 14px 16px; border: 1px solid var(--soft-line); border-radius: 12px; background: #fff; display: grid; gap: 12px; }
+.lv-template h4 { margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-dark); }
+.lv-template h5 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.lv-template ul, .lv-template ol { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 13.5px; line-height: 1.45; }
+.lv-template-items { list-style: none; padding-left: 0 !important; }
+.lv-template-items li { display: grid; gap: 1px; padding: 6px 0; border-bottom: 1px dashed var(--soft-line); }
+.lv-template-items li:last-child { border-bottom: 0; }
+.lv-template-items b { font-weight: 600; }
+.lv-template-items span { color: var(--muted); font-size: 12.5px; }
+:root[data-theme="dark"] .lv-template { background: #22211e; border-color: #2c2a26; }
