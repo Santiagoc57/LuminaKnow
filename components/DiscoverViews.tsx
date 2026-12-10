@@ -440,8 +440,9 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     // Podcast o audio: carátula, reproductor si es un archivo directo, y el resumen minuto a minuto con la transcripción.
     const at = (seconds: number) => <span className="lv-audio-time">{formatTimestamp(seconds)}</span>;
     return <div className="lv-reading lv-audio">
+      {tiktokId(video.url) && <TikTokPlayer id={tiktokId(video.url)!} cover={artwork} />}
       <div className="lv-audio-stage">
-        {artwork ? <img src={artwork} alt="" referrerPolicy="no-referrer" /> : <span className="lv-audio-art"><Headphones size={44} /></span>}
+        {tiktokId(video.url) ? null : artwork ? <img src={artwork} alt="" referrerPolicy="no-referrer" /> : <span className="lv-audio-art"><Headphones size={44} /></span>}
         <div>
           <h2>{video.title}</h2>
           {video.channel && <p>{video.channel}{video.durationSeconds ? ` · ${Math.round(video.durationSeconds / 60)} min` : ""}</p>}
@@ -1956,4 +1957,18 @@ function TemplateCard({ template }: { template: SummaryTemplate }) {
     {list(label.pros, template.pros)}
     {list(label.cons, template.cons)}
   </section>;
+}
+
+// TikTok dentro de LUMINA, como mymind: portada vertical con ▶; al pulsar, el reproductor oficial de TikTok.
+const tiktokId = (url: string) => isTikTokUrl(url) ? url.match(/\/video\/(\d{8,})/)?.[1] ?? null : null;
+function TikTokPlayer({ id, cover }: { id: string; cover: string }) {
+  const [playing, setPlaying] = useState(false);
+  const [missing, setMissing] = useState(false);
+  return <div className="lv-tiktok">
+    {playing && !missing ? <video src={`/api/media/tiktok_${id}.mp4`} poster={cover || undefined} controls autoPlay playsInline onError={() => setMissing(true)} />
+      : <button type="button" onClick={() => missing ? window.open(`https://www.tiktok.com/@/video/${id}`, "_blank", "noopener") : setPlaying(true)} aria-label="Reproducir el video" style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
+        <span className="lv-tiktok-play"><Play size={30} fill="currentColor" /></span>
+        {missing && <small className="lv-tiktok-note">La copia aún no está en tu Mac · abrir en TikTok</small>}
+      </button>}
+  </div>;
 }

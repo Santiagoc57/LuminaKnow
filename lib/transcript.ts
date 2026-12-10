@@ -9,7 +9,7 @@ import type { TranscriptCue } from "./types";
 
 const execFileAsync = promisify(execFile);
 
-function ytDlpPath() {
+export function ytDlpPath() {
   if (process.env.YTDLP_PATH) return process.env.YTDLP_PATH;
   const bundled = path.join(/* turbopackIgnore: true */ process.cwd(), "bin", "yt-dlp");
   return existsSync(bundled) ? bundled : "yt-dlp";
@@ -207,4 +207,17 @@ export async function downloadAudioSegments(url: string) {
 
 export async function removeTemporaryAudio(directory: string) {
   await fs.rm(directory, { recursive: true, force: true });
+}
+
+// Copia privada del video de TikTok en el Mac (como mymind): se ve dentro de LUMINA aunque TikTok lo borre.
+export async function downloadTikTokVideo(url: string) {
+  const id = url.match(/\/video\/(\d{8,})/)?.[1];
+  if (!id) return null;
+  const { mediaFilePath } = await import("./media");
+  const file = mediaFilePath(`tiktok_${id}.mp4`);
+  if (existsSync(file)) return file;
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync(path.dirname(file), { recursive: true });
+  await execFileAsync(ytDlpPath(), ["-q", "--no-warnings", "--no-playlist", "-f", "best[ext=mp4][vcodec^=h264]/best[ext=mp4]/best", "--max-filesize", "150M", "-o", file, url], { timeout: 180_000 });
+  return existsSync(file) ? file : null;
 }

@@ -23,7 +23,7 @@ export function sniffImage(bytes: Uint8Array): ImageKind | null {
 
 export function mimeForMediaName(name: string) {
   const ext = name.split(".").pop();
-  return ext === "jpg" ? "image/jpeg" : ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : ext === "webp" ? "image/webp" : ext === "pdf" ? "application/pdf" : null;
+  return ext === "jpg" ? "image/jpeg" : ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : ext === "webp" ? "image/webp" : ext === "pdf" ? "application/pdf" : ext === "mp4" ? "video/mp4" : null;
 }
 
 export function mediaFilePath(name: string) {
@@ -46,7 +46,7 @@ export function saveMedia(id: string, bytes: Uint8Array, kind: ImageKind) {
 export function mediaPathFromUrl(url: string) {
   if (!url.startsWith(MEDIA_PREFIX)) return null;
   const name = url.slice(MEDIA_PREFIX.length);
-  return /^[a-zA-Z0-9_]+\.(jpg|png|gif|webp|pdf)$/.test(name) ? path.join(mediaDirectory(), name) : null;
+  return /^[a-zA-Z0-9_]+\.(jpg|png|gif|webp|pdf|mp4)$/.test(name) ? path.join(mediaDirectory(), name) : null;
 }
 
 export function deleteMediaForVideo(videoId: string) {

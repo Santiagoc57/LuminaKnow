@@ -1,3 +1,4 @@
+import { downloadTikTokVideo } from "./transcript";
 import { prefersAIHeadline } from "./headline";
 import { getDb, refreshVideoSearch } from "./db";
 import { currentEmbeddingModel, embedTexts, getAIProvider, summarizeVideo, transcribeFiles } from "./ai";
@@ -283,6 +284,8 @@ async function runMetadataJob(jobId: string, videoId: string) {
   if (isTikTokUrl(video.url) && extracted.thumbnailUrl) {
     try { const image = await fetchPublicImage(extracted.thumbnailUrl); extracted.thumbnailUrl = saveMedia(`cover_${videoId}`, image.bytes, image.kind).url; } catch { /* queda la portada remota */ }
   }
+  // …y una copia del video para verlo dentro de LUMINA (en segundo plano; si falla, queda «Ver en TikTok»).
+  if (isTikTokUrl(video.url)) void downloadTikTokVideo(video.url).catch(() => null);
   updateVideo(videoId, extracted.cues.length ? "indexing" : "needs_transcript", {
     title: extracted.title,
     channel: extracted.channel,

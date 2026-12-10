@@ -1014,6 +1014,8 @@ html[data-theme="dark"] .set-pill.on { background: hsl(144 4% 15%); }
 html[data-theme="dark"] .settings-scroll .settings-check input[type="checkbox"]::after { background: hsl(0 0% 20%); }
 html[data-theme="dark"] .lv-tile.lv-tile-working { background: hsl(0 0% 20%); }
 html[data-theme="dark"] .lv-template { background: hsl(0 0% 20%); }
+html[data-theme="dark"] .lv-tiktok video, html[data-theme="dark"] .lv-tiktok iframe { background: hsl(0 0% 30%); }
+html[data-theme="dark"] .lv-tiktok-play { border: 5px solid hsl(0 0% 26%); }
 
 /* «ESC para cerrar» va sobre el fondo oscuro del modal: blanco también en modo oscuro. */
 html[data-theme="dark"] .lv-modal-esc { color: rgba(255,255,255,.82); }
