@@ -1420,6 +1420,13 @@ export function MosaicCard({ video, onOpen, selected = false, selecting = false,
   const accent = sourceAccent(video);
   const ctrlToggled = useRef(0);
   const press = () => { if (onToggleSelect && selecting) onToggleSelect(); else onOpen(); };
+  // Mientras LUMINA lo procesa: tarjeta tranquila con borde de color, como en mymind.
+  if (["queued", "extracting", "indexing", "summarizing"].includes(video.status)) {
+    return <div className="lv-tile lv-tile-working" {...pressable(press)} aria-label="Guardando…">
+      <span className="lv-working-spin" aria-hidden />
+      <p>Un momento.<br />Lo estoy guardando para ti.</p>
+    </div>;
+  }
   return <div className={`lv-tile src-${accent.key} ${artwork ? "has-art" : isQuote ? "is-quote" : "is-text"} ${selected ? "selected" : ""}`} aria-pressed={selecting ? selected : undefined}
     {...pressable(press)}
     onMouseDown={(event) => { if (event.shiftKey || event.metaKey || event.ctrlKey) event.preventDefault(); }}

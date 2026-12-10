@@ -3122,3 +3122,12 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .settings-fold summary::before { content: "›"; display: inline-block; margin-right: 6px; transition: transform .15s; }
 .settings-fold[open] summary::before { transform: rotate(90deg); }
 .settings-fold[open] summary { margin-bottom: 10px; }
+
+/* Tarjeta mientras se procesa (como mymind): borde degradado y un giro suave */
+.lv-tile.lv-tile-working { position: relative; display: grid; place-items: center; align-content: center; gap: 22px; min-height: 190px; padding: 26px 18px; border: 0; border-radius: 14px; background: #fff; text-align: center; cursor: default; }
+.lv-tile.lv-tile-working::before { content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; background: linear-gradient(115deg, #e75e3a 0%, #f0a07a 28%, #a8b8f0 62%, #e9a6c8 100%); background-size: 220% 220%; animation: lv-working-flow 4s ease-in-out infinite; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+.lv-tile.lv-tile-working p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink); }
+.lv-working-spin { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--ink); animation: spin .9s linear infinite; opacity: .7; }
+@keyframes lv-working-flow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+:root[data-theme="dark"] .lv-tile.lv-tile-working { background: #22211e; }
+@media (prefers-reduced-motion: reduce) { .lv-tile.lv-tile-working::before, .lv-working-spin { animation: none; } }
