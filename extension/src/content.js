@@ -557,6 +557,40 @@
     });
   }
 
+  // ---------- YouTube: botón «Lúmina» junto a Me gusta / Compartir (videos y Shorts) ----------
+  function ytButton(round) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "lumina-yt-save";
+    button.title = "Guardar en Lúmina";
+    button.setAttribute("aria-label", "Guardar en Lúmina");
+    button.append(mark());
+    const dark = document.documentElement.hasAttribute("dark");
+    const base = dark ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.05)";
+    const hover = dark ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.1)";
+    button.style.cssText = round
+      ? `all: unset; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin: 8px 0; border-radius: 50%; background: ${base}; color: ${dark ? "#f1f1f1" : "#0f0f0f"}; cursor: pointer;`
+      : `all: unset; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: 8px; border-radius: 50%; background: ${base}; color: ${dark ? "#f1f1f1" : "#0f0f0f"}; cursor: pointer; flex: none;`;
+    button.firstElementChild.style.cssText = `width: ${round ? 24 : 20}px; height: ${round ? 24 : 20}px; display: block; flex: none;`;
+    button.addEventListener("mouseenter", () => { button.style.background = hover; button.style.color = "#e75e3a"; });
+    button.addEventListener("mouseleave", () => { button.style.background = base; button.style.color = dark ? "#f1f1f1" : "#0f0f0f"; });
+    button.addEventListener("click", (event) => {
+      event.preventDefault(); event.stopPropagation();
+      void openSaveDialog({ kind: "video", url: location.href.split("&")[0], title: document.title.replace(/ - YouTube$/, "") });
+    });
+    return button;
+  }
+  function decorateYouTube() {
+    if (location.pathname === "/watch") {
+      const bar = document.querySelector("ytd-watch-metadata #top-level-buttons-computed");
+      if (bar && !bar.querySelector(".lumina-yt-save")) bar.append(ytButton(false));
+    }
+    if (location.pathname.startsWith("/shorts/")) {
+      const actions = document.querySelector("ytd-reel-video-renderer[is-active] #actions, ytd-reel-video-renderer[is-active] reel-action-bar-view-model");
+      if (actions && !actions.querySelector(".lumina-yt-save")) actions.prepend(ytButton(true));
+    }
+  }
+
   // ---------- Importar «Guardados» de X: recorre la página de marcadores y guarda cada tweet ----------
   const importer = { bar: null, running: false, stop: false, sent: new Set(), saved: 0, skipped: 0 };
 
@@ -629,6 +663,11 @@
       decorateTweets();
       let queued = false;
       new MutationObserver(() => { if (queued) return; queued = true; window.requestAnimationFrame(() => { queued = false; decorateTweets(); }); }).observe(document.body, { childList: true, subtree: true });
+    }
+    if (isYouTube) {
+      decorateYouTube();
+      let queued = false;
+      new MutationObserver(() => { if (queued) return; queued = true; window.setTimeout(() => { queued = false; decorateYouTube(); }, 300); }).observe(document.body, { childList: true, subtree: true });
     }
   });
 
