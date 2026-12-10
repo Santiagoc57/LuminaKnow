@@ -1443,6 +1443,7 @@ export function LuminaApp({ initialSurface = "home", initialConversationId = nul
   };
   return (
     <div className={`app-shell ${surface === "chat" ? "unified-chat-open" : ""} ${surface === "video" && videoChatOpen ? "video-chat-open" : ""} ${railOnly ? "rail-only" : ""} ${sidebarCollapsed && !railOnly ? "sidebar-collapsed" : ""}`} style={{ "--sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}>
+      <ExtensionConnectPrompt />
       <button className="mobile-menu" onClick={() => setMobileSidebar(true)} aria-label="Abrir biblioteca"><Menu size={20} /></button>
       <div className={mobileSidebar ? "mobile-sidebar-wrap open" : "mobile-sidebar-wrap"} onMouseDown={(event) => event.target === event.currentTarget && setMobileSidebar(false)}>
         <div className="navigation-shell">
@@ -1465,4 +1466,26 @@ export function LuminaApp({ initialSurface = "home", initialConversationId = nul
       {taxonomyMigrationOpen && <BulkTaggingModal videoIds={data.videos.map((video) => video.id)} videos={data.videos} tags={data.tags} models={data.models} replaceExisting onClose={() => setTaxonomyMigrationOpen(false)} onDone={async () => { await loadBootstrap(); }} />}
     </div>
   );
+}
+
+// Cuando la extensión pide conectarse, aquí aparece «¿Conectar Firefox?»: un clic y queda vinculada, sin copiar códigos.
+function ExtensionConnectPrompt() {
+  const [pending, setPending] = useState<Array<{ id: string; browser: string }>>([]);
+  useEffect(() => {
+    let alive = true;
+    const check = () => { if (document.visibilityState !== "visible") return; void fetch("/api/extension/connect/approve").then((response) => response.ok ? response.json() : { pending: [] }).then((body: { pending?: Array<{ id: string; browser: string }> }) => { if (alive) setPending(body.pending || []); }).catch(() => {}); };
+    check();
+    const timer = window.setInterval(check, 2500);
+    document.addEventListener("visibilitychange", check);
+    return () => { alive = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", check); };
+  }, []);
+  const item = pending[0];
+  if (!item) return null;
+  const answer = (allow: boolean) => { setPending((list) => list.filter((entry) => entry.id !== item.id)); void fetch("/api/extension/connect/approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.id, allow }) }); };
+  return <div className="connect-prompt" role="alertdialog" aria-label="Conectar extensión">
+    <Puzzle size={20} />
+    <div><strong>¿Conectar {item.browser} con LUMINA?</strong><small>La extensión lo pidió recién. Permítelo solo si fuiste tú.</small></div>
+    <button className="secondary-button" onClick={() => answer(false)}>No</button>
+    <button className="primary-button" onClick={() => answer(true)}>Permitir</button>
+  </div>;
 }

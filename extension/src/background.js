@@ -32,11 +32,38 @@ async function collectTabMetadata(tab) {
   }
 }
 
-async function request(path, body) {
+// Conexión con un clic: la extensión pide permiso y en la ventana de LUMINA aparece «¿Conectar …?».
+let connecting = null;
+function browserName() { return /Firefox\//.test(navigator.userAgent) ? "Firefox" : /Edg\//.test(navigator.userAgent) ? "Edge" : "Chrome"; }
+async function connectWithApproval() {
+  if (connecting) return connecting;
+  connecting = (async () => {
+    const config = await settings();
+    const start = await fetch(`${config.serverUrl}/api/extension/connect`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ browser: browserName() }) }).catch(() => null);
+    if (!start?.ok) throw new Error("Abre LUMINA en tu Mac y vuelve a intentarlo.");
+    const { id, secret } = await start.json();
+    await extensionApi.action.setBadgeBackgroundColor({ color: "#e75e3a" }).catch(() => {});
+    await extensionApi.action.setBadgeText({ text: "…" }).catch(() => {});
+    try {
+      for (let i = 0; i < 120; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        const reply = await fetch(`${config.serverUrl}/api/extension/connect?id=${encodeURIComponent(id)}&secret=${encodeURIComponent(secret)}`).then((r) => r.json()).catch(() => ({ status: "pending" }));
+        if (reply.status === "approved" && reply.token) { await extensionApi.storage.local.set({ token: reply.token }); return reply.token; }
+        if (reply.status === "denied") throw new Error("Conexión rechazada en LUMINA.");
+        if (reply.status === "expired") break;
+      }
+      throw new Error("No se aprobó a tiempo. Vuelve a pulsar Guardar y elige «Permitir» en LUMINA.");
+    } finally { await extensionApi.action.setBadgeText({ text: "" }).catch(() => {}); }
+  })();
+  try { return await connecting; } finally { connecting = null; }
+}
+
+async function request(path, body, retried = false) {
   const config = await settings();
-  if (!config.token) throw new Error("Vincula la extensión con Lúmina en Ajustes.");
+  if (!config.token) { await connectWithApproval(); return request(path, body, true); }
   const response = await fetch(`${config.serverUrl}${path}`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${config.token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const payload = await response.json().catch(() => ({}));
+  if (response.status === 401 && !retried) { await extensionApi.storage.local.set({ token: "" }); await connectWithApproval(); return request(path, body, true); }
   if (!response.ok) throw new Error(payload.error || "Lúmina no respondió.");
   return payload;
 }
@@ -227,6 +254,9 @@ extensionApi.tabs.onUpdated.addListener((tabId, change) => { if (change.status =
 async function dialogContext(tab, pageText, item) {
   const config = await settings();
   if (!config.token) return { connected: false };
+  // Código vencido o revocado: se borra y la ventanita ofrece conectarse con un clic.
+  const ping = await fetch(`${config.serverUrl}/api/extension/ping`, { headers: { Authorization: `Bearer ${config.token}` } }).catch(() => null);
+  if (ping?.status === 401) { await extensionApi.storage.local.set({ token: "" }); return { connected: false }; }
   // Abierto desde un botón (un tweet, un video, una imagen): se sugiere para ese elemento, no para la página.
   if (item?.url) {
     const metadata = { url: item.url, title: item.title, description: "", imageUrl: item.imageUrl || "", siteName: item.siteName || "", author: item.author || "" };
@@ -316,6 +346,7 @@ extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "LUMINA_COLLECT") return collect(message.id, message.collectionId);
     if (message.type === "LUMINA_PAGE_HIGHLIGHTS") { const config = await settings(); if (!config.token) return { quotes: [] }; return request(`/api/extension/highlights?url=${encodeURIComponent(message.url)}`); }
     if (message.type === "LUMINA_CLIP_NOTE") return request("/api/extension/clip-note", { id: message.id, quote: message.quote, note: message.note });
+    if (message.type === "LUMINA_CONNECT") return connectWithApproval().then(() => ({ ok: true }), (error) => ({ error: error.message }));
     if (message.type === "LUMINA_DIALOG_CONTEXT") return dialogContext(sender.tab, message.pageText, message.item);
     if (message.type === "LUMINA_DIALOG_SAVE") return dialogSave(sender.tab, message);
     if (message.type === "LUMINA_DIALOG_EXTRA") {

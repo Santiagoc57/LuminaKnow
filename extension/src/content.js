@@ -779,7 +779,16 @@
     if (!dialogState) return;
     dialogState.loading = false;
     if (!context || context.error) { dialogState.error = context?.error || "No se pudo hablar con Lúmina. ¿Está abierta?"; renderDialog(); return; }
-    if (context.connected === false) { dialogState.error = "Vincula la extensión con Lúmina en sus ajustes."; renderDialog(); return; }
+    if (context.connected === false) {
+      // Sin códigos: se pide permiso y en la ventana de LUMINA aparece «¿Conectar …?». Al permitir, se sigue solo.
+      dialogState.error = "Falta conectar. Pulsa «Permitir» en la ventana de LUMINA…";
+      renderDialog();
+      const reply = await send({ type: "LUMINA_CONNECT" }).catch(() => ({ error: "No se pudo hablar con Lúmina. ¿Está abierta?" }));
+      if (!dialogState) return;
+      if (reply?.error) { dialogState.error = reply.error; renderDialog(); return; }
+      dialogState = null;
+      return openSaveDialog(target);
+    }
     Object.assign(dialogState, { metadata: context.metadata || metadata, catalog: context.catalog || [], suggested: context.suggested || [], existing: context.existing, analyze: context.defaultMode !== "save", boards: (boards?.boards || []).slice(0, 30), recentIds: boards?.recentIds || [], suggestedSpace: context.suggestedSpace || null, similar: context.similar || [] });
     // Título: el que ya tiene en Lúmina o el que propone la IA (las webs y los tweets no traen uno útil). Editable.
     if (!dialogState.titleEdited) dialogState.title = context.existing?.title || context.suggestedTitle || dialogState.title;

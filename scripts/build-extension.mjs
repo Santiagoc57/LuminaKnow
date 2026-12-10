@@ -11,7 +11,7 @@ const baseManifest = {
   manifest_version: 3,
   name: "Lúmina Companion",
   description: "Guarda páginas en Lúmina y recupera conocimiento relacionado mientras navegas.",
-  version: "1.8.3",
+  version: "1.8.4",
   permissions: ["storage", "activeTab", "scripting", "contextMenus", "tabs"],
   host_permissions: ["<all_urls>"],
   // Sin popup fijo: el icono abre un diálogo centrado en la página (el panel clásico queda para páginas especiales).
