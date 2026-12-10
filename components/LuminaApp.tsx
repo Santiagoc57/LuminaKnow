@@ -431,15 +431,16 @@ function AddVideoModal({ tags, onClose, onAdded }: { tags: LibraryTag[]; onClose
 
 
 // Al pegar una clave de IA se prueba sola; con el campo vacío se prueba la que ya está guardada.
-function KeyCheck({ provider, value, stored }: { provider: "openai" | "gemini"; value: string; stored: boolean }) {
+function KeyCheck({ provider, value, stored, onValid }: { provider: "openai" | "gemini"; value: string; stored: boolean; onValid?: (key: string) => void }) {
   const [state, setState] = useState<{ status: "idle" | "checking" | "ok" | "bad"; message: string }>({ status: "idle", message: "" });
   const run = useCallback(async (key: string) => {
     setState({ status: "checking", message: "Probando…" });
     try {
       const result = await jsonRequest<{ ok: boolean; message: string }>("/api/settings/check-key", { method: "POST", body: JSON.stringify({ provider, key: key || undefined }) });
-      setState({ status: result.ok ? "ok" : "bad", message: result.message });
+      setState({ status: result.ok ? "ok" : "bad", message: result.ok && key ? `${result.message} · guardada` : result.message });
+      if (result.ok && key && onValid) onValid(key);
     } catch { setState({ status: "bad", message: "No se pudo probar" }); }
-  }, [provider]);
+  }, [provider, onValid]);
   useEffect(() => {
     const key = value.trim();
     if (key.length < 20) return;
@@ -453,98 +454,134 @@ function KeyCheck({ provider, value, stored }: { provider: "openai" | "gemini"; 
   </span>;
 }
 
+type SettingsTab = "general" | "ai" | "capture" | "sync" | "maintenance" | "data";
+const SETTINGS_TABS: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }> = [
+  { id: "general", label: "General", icon: <Settings size={16} /> },
+  { id: "ai", label: "Inteligencia artificial", icon: <Sparkles size={16} /> },
+  { id: "capture", label: "Guardar desde…", icon: <Puzzle size={16} /> },
+  { id: "sync", label: "iCloud", icon: <RefreshCw size={16} /> },
+  { id: "maintenance", label: "Mantenimiento", icon: <WandSparkles size={16} /> },
+  { id: "data", label: "Tus datos", icon: <Archive size={16} /> },
+];
+
+// Ajustes como en Claude: secciones a la izquierda, una a la vez a la derecha, y todo se guarda solo.
 function SettingsModal({ bootstrap, onClose, onSaved }: { bootstrap: Bootstrap; onClose: () => void; onSaved: () => void }) {
-  const [geminiKey, setGeminiKey] = useState("");
-  const [openaiKey, setOpenaiKey] = useState("");
-  const [budget, setBudget] = useState(bootstrap.usage.budget);
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [extensionConnected, setExtensionConnected] = useState(Boolean(bootstrap.extensionConnected));
-  const [extensionToken, setExtensionToken] = useState("");
-  async function save() {
-    setLoading(true);
-    try {
-      await jsonRequest("/api/settings", { method: "PUT", body: JSON.stringify({ geminiApiKey: geminiKey || undefined, openaiApiKey: openaiKey || undefined, monthlyBudget: budget }) });
-      setMessage("Ajustes guardados.");
-      onSaved();
-    } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : "No se pudo guardar.");
-    } finally { setLoading(false); }
-  }
-  async function backup() {
-    setMessage("Creando copia…");
-    await jsonRequest("/api/backups", { method: "POST" });
-    setMessage("Copia local creada correctamente.");
-  }
-  async function generateExtensionToken() {
-    setMessage("Generando conexión segura…");
-    try {
-      const result = await jsonRequest<{ token: string; connected: boolean }>("/api/settings/extension-token", { method: "POST" });
-      setExtensionToken(result.token); setExtensionConnected(true); setMessage("Código generado. Pégalo en la extensión; solo se muestra ahora."); onSaved();
-    } catch (cause) { setMessage(cause instanceof Error ? cause.message : "No se pudo generar la conexión."); }
-  }
-  async function revokeExtension() {
-    await jsonRequest("/api/settings/extension-token", { method: "DELETE" });
-    setExtensionToken(""); setExtensionConnected(false); setMessage("La conexión de las extensiones fue revocada."); onSaved();
-  }
-  async function copyExtensionToken() {
-    if (!extensionToken) return;
-    await navigator.clipboard.writeText(extensionToken);
-    setMessage("Código copiado. Ahora pégalo en las opciones de Lúmina Companion.");
-  }
+  const [tab, setTab] = useState<SettingsTab>("general");
+  const [notice, setNotice] = useState("");
+  const say = (text: string) => { setNotice(text); window.setTimeout(() => setNotice((current) => current === text ? "" : current), 2600); };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const current = SETTINGS_TABS.find((item) => item.id === tab)!;
   return (
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="modal-card settings-modal">
-        <button className="icon-button modal-close" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
-        <p className="eyebrow">Preferencias locales</p>
-        <h2>Ajustes de Lúmina</h2>
-        <div className="settings-section">
-          <h3>Inteligencia artificial</h3>
-          <label>Clave de Gemini <span>{bootstrap.hasGeminiKey ? (bootstrap.hasOpenAIKey ? "Configurada · respaldo y búsqueda" : "Configurada · proveedor principal") : "Opcional · respaldo gratuito"}</span>
-            <input value={geminiKey} onChange={(event) => setGeminiKey(event.target.value)} type="password" placeholder={bootstrap.hasGeminiKey ? "••••••••••••••••" : "AIza…"} />
-            <KeyCheck provider="gemini" value={geminiKey} stored={Boolean(bootstrap.hasGeminiKey)} />
-            <small><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Crear una clave gratuita en Google AI Studio</a></small>
-          </label>
-          <label>Clave de OpenAI <span>{bootstrap.hasOpenAIKey ? "Configurada · motor principal" : "Recomendada · resúmenes, imágenes y transcripción"}</span>
-            <input value={openaiKey} onChange={(event) => setOpenaiKey(event.target.value)} type="password" placeholder={bootstrap.hasOpenAIKey ? "••••••••••••••••" : "sk-…"} />
-            <KeyCheck provider="openai" value={openaiKey} stored={Boolean(bootstrap.hasOpenAIKey)} />
-          </label>
-          <div className="budget-line"><span>Proveedor activo</span><strong>{bootstrap.aiProvider === "gemini" ? "Gemini 3.5 Flash-Lite" : bootstrap.aiProvider === "openai" ? "OpenAI · GPT-6 Luna + Nano" : "Sin configurar"}</strong></div>
-          <label>Tope mensual estimado: <strong>US${budget}</strong>
-            <input type="range" min="1" max="30" value={budget} onChange={(event) => setBudget(Number(event.target.value))} />
-          </label>
-          <div className="budget-line"><span>Consumido este mes</span><strong>US${bootstrap.usage.cost.toFixed(3)}</strong></div>
-        </div>
-        <div className="settings-section">
-          <h3>Extensión del navegador</h3>
-          <div className="extension-connection-status"><span className={extensionConnected ? "connected" : ""}><Puzzle size={16} />{extensionConnected ? "Firefox o Chrome vinculados" : "Sin extensión vinculada"}</span><small>Guarda con Alt+S y recupera fuentes relacionadas mientras navegas.</small></div>
-          <div className="settings-actions extension-downloads">
-            <a className="secondary-button" href="/downloads/lumina-companion-firefox.zip" download><Download size={16} /> Firefox</a>
-            <a className="secondary-button" href="/downloads/lumina-companion-chrome.zip" download><Download size={16} /> Chrome</a>
+      <section className="settings-shell" role="dialog" aria-label="Ajustes">
+        <nav className="settings-nav">
+          <h2>Ajustes</h2>
+          {SETTINGS_TABS.map((item) => <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>{item.icon}<span>{item.label}</span></button>)}
+        </nav>
+        <div className="settings-pane">
+          <header><h3>{current.label}</h3><button className="icon-button" onClick={onClose} aria-label="Cerrar"><X size={18} /></button></header>
+          <div className="settings-scroll">
+            {tab === "general" && <AppSection />}
+            {tab === "ai" && <AISettings bootstrap={bootstrap} onSaved={onSaved} say={say} />}
+            {tab === "capture" && <><ExtensionSettings bootstrap={bootstrap} onSaved={onSaved} say={say} /><MobileSection /><TelegramSection /><WatchFoldersSection /></>}
+            {tab === "sync" && <ICloudSection />}
+            {tab === "maintenance" && <MaintenanceSection report={bootstrap.maintenance} />}
+            {tab === "data" && <DataSettings say={say} />}
           </div>
-          {extensionToken && <label>Código de conexión <span>Se mostrará solamente esta vez</span><div className="extension-token-field"><input value={extensionToken} readOnly /><button className="secondary-button" onClick={() => void copyExtensionToken()}><Copy size={15} /> Copiar</button></div></label>}
-          <div className="settings-actions"><button className="secondary-button" onClick={() => void generateExtensionToken()}><Puzzle size={16} />{extensionConnected ? "Generar un código nuevo" : "Vincular extensión"}</button>{extensionConnected && <button className="secondary-button danger-outline" onClick={() => void revokeExtension()}>Revocar conexión</button>}</div>
-          <small className="extension-install-help">Firefox: abre <code>about:debugging</code> → Este Firefox → Cargar complemento temporal. Chrome: descomprime el ZIP y usa <code>chrome://extensions</code> → Cargar descomprimida.</small>
+          {notice && <p className="settings-toast" role="status"><Check size={14} /> {notice}</p>}
         </div>
-        <AppSection />
-        <WatchFoldersSection />
-        <ICloudSection />
-        <MobileSection />
-        <TelegramSection />
-        <MaintenanceSection report={bootstrap.maintenance} />
-        <div className="settings-section">
-          <h3>Tus datos</h3>
-          <div className="settings-actions">
-            <button className="secondary-button" onClick={backup}><Archive size={16} /> Crear copia ahora</button>
-            <a className="secondary-button" href="/api/export?format=markdown"><Download size={16} /> Exportar Markdown</a>
-            <a className="secondary-button" href="/api/export?format=json"><Download size={16} /> Exportar JSON</a>
-          </div>
-        </div>
-        {message && <p className="settings-message">{message}</p>}
-        <button className="primary-button wide" onClick={save} disabled={loading}>{loading ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />} Guardar ajustes</button>
       </section>
     </div>
   );
+}
+
+function AISettings({ bootstrap, onSaved, say }: { bootstrap: Bootstrap; onSaved: () => void; say: (text: string) => void }) {
+  const [geminiKey, setGeminiKey] = useState("");
+  const [openaiKey, setOpenaiKey] = useState("");
+  const [budget, setBudget] = useState(bootstrap.usage.budget);
+  const save = async (body: Record<string, unknown>, message: string) => {
+    try { await jsonRequest("/api/settings", { method: "PUT", body: JSON.stringify(body) }); say(message); onSaved(); }
+    catch (cause) { say(cause instanceof Error ? cause.message : "No se pudo guardar."); }
+  };
+  // El tope se guarda solo, un momento después de soltar el control.
+  useEffect(() => {
+    if (budget === bootstrap.usage.budget) return;
+    const timer = window.setTimeout(() => void save({ monthlyBudget: budget }, "Tope mensual guardado"), 600);
+    return () => window.clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [budget]);
+  const provider = bootstrap.aiProvider === "gemini" ? "Gemini 3.5 Flash-Lite" : bootstrap.aiProvider === "openai" ? "OpenAI · GPT-6 Luna + Nano" : "Sin configurar";
+  const spent = bootstrap.usage.cost;
+  return <>
+    <div className="set-group">
+      <div className="set-row">
+        <div><strong>Proveedor activo</strong><small>LUMINA usa OpenAI si hay clave; Gemini queda de respaldo.</small></div>
+        <span className={`set-pill ${bootstrap.aiProvider === "none" ? "off" : "on"}`}>{provider}</span>
+      </div>
+      <div className="set-row stack">
+        <div><strong>Clave de OpenAI</strong><small>{bootstrap.hasOpenAIKey ? "Configurada · motor principal: resúmenes, imágenes y transcripción" : "Recomendada · resúmenes, imágenes y transcripción"}</small></div>
+        <input value={openaiKey} onChange={(event) => setOpenaiKey(event.target.value)} type="password" autoComplete="off" placeholder={bootstrap.hasOpenAIKey ? "Pega una clave nueva para reemplazarla" : "sk-…"} />
+        <KeyCheck provider="openai" value={openaiKey} stored={Boolean(bootstrap.hasOpenAIKey)} onValid={(key) => { void save({ openaiApiKey: key }, "Clave de OpenAI guardada"); setOpenaiKey(""); }} />
+      </div>
+      <div className="set-row stack">
+        <div><strong>Clave de Gemini</strong><small>{bootstrap.hasGeminiKey ? "Configurada · respaldo y búsqueda" : "Opcional · respaldo gratuito"} · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">crear una gratis</a></small></div>
+        <input value={geminiKey} onChange={(event) => setGeminiKey(event.target.value)} type="password" autoComplete="off" placeholder={bootstrap.hasGeminiKey ? "Pega una clave nueva para reemplazarla" : "AIza…"} />
+        <KeyCheck provider="gemini" value={geminiKey} stored={Boolean(bootstrap.hasGeminiKey)} onValid={(key) => { void save({ geminiApiKey: key }, "Clave de Gemini guardada"); setGeminiKey(""); }} />
+      </div>
+    </div>
+    <div className="set-group">
+      <div className="set-row stack">
+        <div className="set-split"><div><strong>Tope mensual</strong><small>Al llegar al tope, LUMINA deja de usar la IA hasta el mes siguiente.</small></div><b className="set-value">US${budget}</b></div>
+        <input type="range" min="1" max="30" value={budget} onChange={(event) => setBudget(Number(event.target.value))} />
+        <div className="set-meter"><span style={{ width: `${Math.min(100, (spent / Math.max(budget, 1)) * 100)}%` }} /></div>
+        <small className="set-note">Consumido este mes: US${spent.toFixed(3)} de US${budget}</small>
+      </div>
+    </div>
+  </>;
+}
+
+function ExtensionSettings({ bootstrap, onSaved, say }: { bootstrap: Bootstrap; onSaved: () => void; say: (text: string) => void }) {
+  const [connected, setConnected] = useState(Boolean(bootstrap.extensionConnected));
+  const [token, setToken] = useState("");
+  const generate = async () => {
+    try { const result = await jsonRequest<{ token: string; connected: boolean }>("/api/settings/extension-token", { method: "POST" }); setToken(result.token); setConnected(true); say("Código generado: solo se muestra ahora"); onSaved(); }
+    catch (cause) { say(cause instanceof Error ? cause.message : "No se pudo generar la conexión."); }
+  };
+  const revoke = async () => { await jsonRequest("/api/settings/extension-token", { method: "DELETE" }); setToken(""); setConnected(false); say("Conexión revocada"); onSaved(); };
+  const copy = async () => { await navigator.clipboard.writeText(token); say("Código copiado"); };
+  return <div className="settings-section">
+    <h3>Extensión del navegador</h3>
+    <div className="set-row">
+      <div><strong>{connected ? "Firefox o Chrome vinculados" : "Sin extensión vinculada"}</strong><small>Guarda con Alt+S, con el icono en X y desde el menú del clic derecho.</small></div>
+      <span className={`set-pill ${connected ? "on" : "off"}`}>{connected ? "Conectada" : "Desconectada"}</span>
+    </div>
+    {token && <div className="extension-token-field"><input value={token} readOnly /><button className="secondary-button" onClick={() => void copy()}><Copy size={15} /> Copiar</button></div>}
+    <div className="settings-actions">
+      <button className="secondary-button" onClick={() => void generate()}><Puzzle size={15} />{connected ? "Generar un código nuevo" : "Vincular extensión"}</button>
+      {connected && <button className="secondary-button danger-outline" onClick={() => void revoke()}>Revocar</button>}
+      <a className="secondary-button" href="/downloads/lumina-companion-firefox.zip" download><Download size={15} /> Firefox</a>
+      <a className="secondary-button" href="/downloads/lumina-companion-chrome.zip" download><Download size={15} /> Chrome</a>
+    </div>
+  </div>;
+}
+
+function DataSettings({ say }: { say: (text: string) => void }) {
+  const backup = async () => { say("Creando copia…"); await jsonRequest("/api/backups", { method: "POST" }); say("Copia local creada"); };
+  return <div className="settings-section">
+    <h3>Copias y exportación</h3>
+    <div className="set-row">
+      <div><strong>Copia de seguridad</strong><small>LUMINA hace una copia diaria sola. Puedes crear una ahora.</small></div>
+      <button className="secondary-button" onClick={() => void backup()}><Archive size={15} /> Crear copia</button>
+    </div>
+    <div className="set-row">
+      <div><strong>Exportar todo</strong><small>Tu biblioteca en archivos abiertos: Markdown o JSON.</small></div>
+      <div className="settings-actions"><a className="secondary-button" href="/api/export?format=markdown"><Download size={15} /> Markdown</a><a className="secondary-button" href="/api/export?format=json"><Download size={15} /> JSON</a></div>
+    </div>
+  </div>;
 }
 
 type CommandChoice = { id: string; label: string; detail: string; icon: React.ReactNode; run: () => void };
@@ -805,11 +842,11 @@ function MobileSection() {
     <h3>Celular</h3>
     <div className="extension-connection-status"><span className={status?.connected ? "connected" : ""}><Smartphone size={16} />{status?.connected ? "Celular vinculado" : "Sin celular vinculado"}</span><small>Comparte fotos, capturas y enlaces desde Android. Se envían a esta Mac cuando estás en la Wi-Fi de casa.</small></div>
     {status && !status.https.running && <p className="settings-message">{status.https.error || "La conexión segura para el celular no está activa. Reinicia LUMINA."}</p>}
-    {status?.appUrl && <ol className="mobile-steps">
+    {status?.appUrl && <details className="settings-fold" open={!status.connected}><summary>{status.connected ? "Cómo instalarla en otro celular" : "Cómo instalarla"}</summary><ol className="mobile-steps">
       <li><b>Instala el certificado de casa</b> (una sola vez). En el celular, con la Wi-Fi de casa, abre en Chrome:<code>{status.certUrl}</code>Luego ve a Ajustes → Seguridad → Más ajustes de seguridad → Instalar desde el almacenamiento → <i>Certificado de CA</i>, y elige <i>lumina-casa.crt</i>.</li>
       <li><b>Abre LUMINA en Chrome:</b><code>{status.appUrl}</code>Menú ⋮ → <i>Instalar app</i> (o «Agregar a la pantalla principal»).</li>
       <li><b>Vincula</b> con el código de 6 cifras que aparece al pulsar el botón de abajo.</li>
-    </ol>}
+    </ol></details>}
     {code && left > 0 && <div className="mobile-code"><strong>{code.code.slice(0, 3)} {code.code.slice(3)}</strong><small>Vale {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} min · escríbelo en la app del celular</small></div>}
     {error && <p className="settings-message">{error}</p>}
     <div className="settings-actions"><button className="secondary-button" onClick={() => void generate()}><Smartphone size={16} />{status?.connected ? "Vincular otro celular" : "Generar código"}</button>{status?.connected && <button className="secondary-button danger-outline" onClick={() => void revoke()}>Desvincular</button>}</div>
