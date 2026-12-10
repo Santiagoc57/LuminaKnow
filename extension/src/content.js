@@ -576,7 +576,8 @@
     button.addEventListener("mouseleave", () => { button.style.background = base; button.style.color = dark ? "#f1f1f1" : "#0f0f0f"; });
     button.addEventListener("click", (event) => {
       event.preventDefault(); event.stopPropagation();
-      void openSaveDialog({ kind: "video", url: location.href.split("&")[0], title: document.title.replace(/ - YouTube$/, "") });
+      // Igual que el botón del reproductor: la página entera (con miniatura, título y sugerencias).
+      void openSaveDialog({ kind: "page" });
     });
     return button;
   }

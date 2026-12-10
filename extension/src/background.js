@@ -60,7 +60,7 @@ async function connectWithApproval() {
 
 async function request(path, body, retried = false) {
   const config = await settings();
-  if (!config.token) { await connectWithApproval(); return request(path, body, true); }
+  if (!config.token) { if (retried) throw new Error("Falta conectar la extensión con LUMINA."); await connectWithApproval(); return request(path, body, true); }
   const response = await fetch(`${config.serverUrl}${path}`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${config.token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const payload = await response.json().catch(() => ({}));
   if (response.status === 401 && !retried) { await extensionApi.storage.local.set({ token: "" }); await connectWithApproval(); return request(path, body, true); }
@@ -127,7 +127,9 @@ async function captureTab(tab, options = {}) {
 // Carpetas para el selector: las portadas que viven en Lúmina se piden con la dirección completa.
 async function boardsForPicker() {
   const config = await settings();
-  const result = await request("/api/extension/boards");
+  // Nunca espera la conexión: sin código válido, la lista llega vacía y la ventanita muestra el aviso de conectar.
+  if (!config.token) return { boards: [], recentIds: [] };
+  const result = await request("/api/extension/boards", undefined, true).catch(() => ({ boards: [] }));
   const { boardUses = {} } = await extensionApi.storage.local.get("boardUses");
   const boards = (result.boards || []).map((board) => ({ ...board, cover: board.cover && board.cover.startsWith("/") ? `${config.serverUrl}${board.cover}` : board.cover || "" }));
   const recentIds = Object.entries(boardUses).sort((a, b) => b[1] - a[1]).map(([id]) => id).filter((id) => boards.some((board) => board.id === id));
