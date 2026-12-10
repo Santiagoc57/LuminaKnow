@@ -1,7 +1,7 @@
 import { prefersAIHeadline } from "./headline";
 import { getDb, refreshVideoSearch } from "./db";
 import { currentEmbeddingModel, embedTexts, getAIProvider, summarizeVideo, transcribeFiles } from "./ai";
-import { chunkCues, friendlyJobError, makeId } from "./utils";
+import { chunkCues, friendlyJobError, isTikTokUrl, makeId } from "./utils";
 import { AUDIO_SEGMENT_SECONDS, downloadAudioSegments, extractYoutube, removeTemporaryAudio } from "./transcript";
 import { maybeCreateDailyBackup } from "./backup";
 import { averageEmbeddings, syncRetrievalUnit, syncVideoKnowledge } from "./knowledge";
@@ -11,7 +11,7 @@ import { extractRedditPost } from "./reddit-post";
 import { syncAiFreeTags } from "./free-tags";
 import { decideCatalogTags } from "./tag-decisions";
 import { saveSnapshot } from "./snapshots";
-import { loadVideoImage } from "./media";
+import { fetchPublicImage, loadVideoImage, saveMedia } from "./media";
 import { extractWebArticle } from "./web-article";
 
 export type JobKind = "metadata" | "x-metadata" | "x-thread" | "local-items" | "reddit-thread" | "web-article" | "audio" | "pdf";
@@ -279,6 +279,10 @@ async function runMetadataJob(jobId: string, videoId: string) {
   updateVideo(videoId, "extracting", { error: "" });
   // Videos de YouTube y también podcasts o audios (yt-dlp sabe leer ambos).
   const extracted = await extractYoutube(video.url, video.sourceType === "audio" ? "audio" : "youtube");
+  // Las portadas de TikTok vienen firmadas y caducan en horas: se guarda una copia en el Mac.
+  if (isTikTokUrl(video.url) && extracted.thumbnailUrl) {
+    try { const image = await fetchPublicImage(extracted.thumbnailUrl); extracted.thumbnailUrl = saveMedia(`cover_${videoId}`, image.bytes, image.kind).url; } catch { /* queda la portada remota */ }
+  }
   updateVideo(videoId, extracted.cues.length ? "indexing" : "needs_transcript", {
     title: extracted.title,
     channel: extracted.channel,

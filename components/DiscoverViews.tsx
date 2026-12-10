@@ -78,7 +78,7 @@ import dynamic from "next/dynamic";
 
 // El grafo se carga solo al abrirlo (y así no hay importación circular con ConnectedWorkspaces).
 const GraphWorkspace = dynamic(() => import("./ConnectedWorkspaces").then((module) => module.GraphWorkspace), { ssr: false });
-import { formatTimestamp, isAudioFileUrl } from "@/lib/utils";
+import { formatTimestamp, isAudioFileUrl, isTikTokUrl } from "@/lib/utils";
 import { libraryQueryTerms, spaceQueryMatches } from "@/lib/library-query";
 import { playSound } from "@/lib/sounds";
 
@@ -445,7 +445,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
         <div>
           <h2>{video.title}</h2>
           {video.channel && <p>{video.channel}{video.durationSeconds ? ` · ${Math.round(video.durationSeconds / 60)} min` : ""}</p>}
-          {isAudioFileUrl(video.url) ? <audio controls preload="none" src={video.url} /> : <a className="lv-audio-open" href={video.url} target="_blank" rel="noreferrer"><Play size={14} fill="currentColor" /> Escuchar en el original</a>}
+          {isAudioFileUrl(video.url) ? <audio controls preload="none" src={video.url} /> : <a className="lv-audio-open" href={video.url} target="_blank" rel="noreferrer"><Play size={14} fill="currentColor" /> {isTikTokUrl(video.url) ? "Ver en TikTok" : "Escuchar en el original"}</a>}
         </div>
       </div>
       <LooseClips highlights={highlights} texts={[...transcript.map((chunk) => chunk.text), video.description]} />
@@ -849,6 +849,7 @@ function VisualSection({ video, onVibe, onPalette, busy }: { video: AppVideo; on
 function consumeLabels(video: AppVideo) {
   if (movieOf(video)) return { pending: movieOf(video)!.kind === "series" ? "Ya la vi" : "Ya la vi", done: "Vista", Icon: Eye };
   if (video.sourceType === "youtube") return { pending: "Ya vi este video", done: "Video visto", Icon: Eye };
+  if (video.sourceType === "audio" && isTikTokUrl(video.url)) return { pending: "Ya lo vi", done: "Visto", Icon: Eye };
   if (video.sourceType === "audio") return { pending: "Ya lo escuché", done: "Escuchado", Icon: Headphones };
   if (video.sourceType === "image") return { pending: "Ya vi esta imagen", done: "Imagen vista", Icon: Eye };
   return { pending: "Ya leí esto", done: "Leído", Icon: BookOpenCheck };
@@ -1364,7 +1365,7 @@ function sourceAccent(video: AppVideo): { key: string; label: string } {
   if (video.sourceType === "x") return { key: "x", label: "𝕏" };
   if (video.sourceType === "reddit") return { key: "reddit", label: "r/" };
   if (video.sourceType === "youtube") return { key: "youtube", label: "▶" };
-  if (video.sourceType === "audio") return { key: "audio", label: "♪" };
+  if (video.sourceType === "audio") return isTikTokUrl(video.url) ? { key: "tiktok", label: "TikTok" } : { key: "audio", label: "♪" };
   if (video.sourceType === "note") return { key: "note", label: "" };
   if (video.sourceType === "palette") return { key: "palette", label: "" };
   if (video.sourceType === "pdf") return { key: "pdf", label: "PDF" };

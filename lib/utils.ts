@@ -131,6 +131,24 @@ export function parseAudioUrl(input: string) {
   return isEpisode ? { audioId: `audio:${web.url}`, url: web.url } : null;
 }
 
+// Videos cortos que yt-dlp sabe leer: TikTok (también los enlaces m.tiktok.com/v/… y vm./vt. que manda la app del celular).
+// Siguen el mismo camino que un audio: se escucha, se transcribe y se resume.
+export function parseShortVideoUrl(input: string) {
+  const web = parseWebUrl(input);
+  if (!web) return null;
+  const url = new URL(web.url);
+  const host = url.hostname.replace(/^www\./, "");
+  if (!/(^|\.)tiktok\.com$/.test(host)) return null;
+  const id = (url.pathname.match(/\/(?:video|v|photo)\/(\d{8,})/) || [])[1];
+  if (id) return { audioId: `tiktok:${id}`, url: `https://www.tiktok.com/@/video/${id}` };
+  if (/^(vm|vt)\.tiktok\.com$/.test(host) && /^\/[A-Za-z0-9]+\/?$/.test(url.pathname)) return { audioId: `tiktok:${url.pathname.replace(/\//g, "")}`, url: web.url };
+  return null;
+}
+
+export function isTikTokUrl(input: string) {
+  try { return /(^|\.)tiktok\.com$/.test(new URL(input).hostname); } catch { return false; }
+}
+
 export function isAudioFileUrl(input: string) {
   try { return AUDIO_FILE.test(new URL(input).pathname); } catch { return false; }
 }
@@ -142,7 +160,7 @@ export function parseSourceUrl(input: string) {
   if (post) return { sourceType: "x" as const, sourceId: post.postId, url: post.url };
   const reddit = parseRedditUrl(input);
   if (reddit) return { sourceType: "reddit" as const, sourceId: reddit.postId, url: reddit.url };
-  const audio = parseAudioUrl(input);
+  const audio = parseAudioUrl(input) || parseShortVideoUrl(input);
   if (audio) return { sourceType: "audio" as const, sourceId: audio.audioId, url: audio.url };
   const web = parseWebUrl(input);
   if (web) return { sourceType: "web" as const, sourceId: web.pageId, url: web.url };
