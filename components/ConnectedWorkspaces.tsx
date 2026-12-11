@@ -691,7 +691,7 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
     let cancelled = false;
     const timer = window.setTimeout(() => {
       if (text.replace(/[#\w]+:\S+/g, "").trim().length < 3) { setMoments([]); return; }
-      void fetch(`/api/search/moments?q=${encodeURIComponent(text)}`).then((response) => response.ok ? response.json() : { moments: [] }).then((data) => { if (!cancelled) setMoments(data.moments ?? []); }).catch(() => undefined);
+      void fetch(`/api/search/moments?q=${encodeURIComponent(text)}`).then((response) => response.ok ? response.json() : { moments: [] }).then((data) => { if (!cancelled) setMoments((data.moments ?? []).filter((moment: { sourceType: string }) => moment.sourceType === "youtube")); }).catch(() => undefined);
     }, 280);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [deferredQuery]);

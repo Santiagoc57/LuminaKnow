@@ -438,7 +438,9 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
   }
   if (video.sourceType === "audio") {
     // Podcast o audio: carátula, reproductor si es un archivo directo, y el resumen minuto a minuto con la transcripción.
-    const at = (seconds: number) => <span className="lv-audio-time">{formatTimestamp(seconds)}</span>;
+    // En un TikTok (corto) los minutos no aportan: sin marcas de tiempo y el «minuto a minuto» plegado tras un botón.
+    const isShort = Boolean(tiktokId(video.url));
+    const at = (seconds: number) => isShort ? null : <span className="lv-audio-time">{formatTimestamp(seconds)}</span>;
     return <div className="lv-reading lv-audio">
       {tiktokId(video.url) && <TikTokPlayer id={tiktokId(video.url)!} cover={artwork} url={video.url} />}
       {!tiktokId(video.url) && <div className="lv-audio-stage">
@@ -451,12 +453,20 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
       </div>}
       <LooseClips highlights={highlights} texts={[...transcript.map((chunk) => chunk.text), video.description]} />
       <section className="lv-tldw">
+        {isShort && video.summary ? <details className="lv-tldw-fold">
+          <summary>Ver el detalle <ChevronDown size={14} /></summary>
+          {(video.summary?.sections ?? []).map((section, index) => <div key={index} className="lv-tldw-section">
+            <h3>{section.title}</h3>
+            <ul>{section.points.map((point, pointIndex) => <li key={pointIndex}>{point.text}</li>)}</ul>
+          </div>)}
+        </details> : <>
         <h2>Minuto a minuto</h2>
         {video.summary && <p>{video.summary.cardSummary || video.summary.gist}</p>}
         {(video.summary?.sections ?? []).map((section, index) => <div key={index} className="lv-tldw-section">
           <h3>{section.title}</h3>
           <ul>{section.points.map((point, pointIndex) => <li key={pointIndex}>{typeof point.startSeconds === "number" && at(point.startSeconds)} {point.text}</li>)}</ul>
         </div>)}
+        </>}
         {!video.summary && <p className="lv-empty-copy">{video.status === "ready" ? "Aún no tiene resumen; abajo está la transcripción." : "Escuchando y transcribiendo el audio…"}</p>}
         {transcript.length > 0 && <details className="lv-transcript-fold" open={!video.summary}>
           <summary>Transcripción completa<button type="button" className="lv-transcript-download" title="Descargar la transcripción (.txt)" aria-label="Descargar la transcripción" onClick={(event) => { event.preventDefault(); event.stopPropagation(); downloadTranscript(video, transcript); }}><ArrowDown size={13} /></button></summary>
