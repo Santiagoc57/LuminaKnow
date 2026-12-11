@@ -44,11 +44,13 @@ async function connectWithApproval() {
     const { id, secret } = await start.json();
     await extensionApi.action.setBadgeBackgroundColor({ color: "#e75e3a" }).catch(() => {});
     await extensionApi.action.setBadgeText({ text: "…" }).catch(() => {});
+    // Abre LUMINA en una pestaña: ahí sale el aviso «Permitir» aunque la app del Mac esté cerrada.
+    const approvalTab = await extensionApi.tabs.create({ url: `${config.serverUrl}/`, active: true }).catch(() => null);
     try {
       for (let i = 0; i < 120; i += 1) {
         await new Promise((resolve) => setTimeout(resolve, 1500));
         const reply = await fetch(`${config.serverUrl}/api/extension/connect?id=${encodeURIComponent(id)}&secret=${encodeURIComponent(secret)}`).then((r) => r.json()).catch(() => ({ status: "pending" }));
-        if (reply.status === "approved" && reply.token) { await extensionApi.storage.local.set({ token: reply.token }); return reply.token; }
+        if (reply.status === "approved" && reply.token) { await extensionApi.storage.local.set({ token: reply.token }); if (approvalTab?.id) await extensionApi.tabs.remove(approvalTab.id).catch(() => {}); return reply.token; }
         if (reply.status === "denied") throw new Error("Conexión rechazada en LUMINA.");
         if (reply.status === "expired") break;
       }

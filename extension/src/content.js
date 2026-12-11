@@ -782,7 +782,7 @@
     if (!context || context.error) { dialogState.error = context?.error || "No se pudo hablar con Lúmina. ¿Está abierta?"; renderDialog(); return; }
     if (context.connected === false) {
       // Sin códigos: se pide permiso y en la ventana de LUMINA aparece «¿Conectar …?». Al permitir, se sigue solo.
-      dialogState.error = "Falta conectar. Pulsa «Permitir» en la ventana de LUMINA…";
+      dialogState.error = "Falta conectar. Se abrió LUMINA en otra pestaña: pulsa «Permitir» arriba (si pide PIN, escríbelo primero).";
       renderDialog();
       const reply = await send({ type: "LUMINA_CONNECT" }).catch(() => ({ error: "No se pudo hablar con Lúmina. ¿Está abierta?" }));
       if (!dialogState) return;
