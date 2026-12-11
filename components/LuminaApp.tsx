@@ -1184,7 +1184,12 @@ export function LuminaApp({ initialSurface = "home", initialConversationId = nul
     const setup = await jsonRequest<{ configured: boolean; profiles: Profile[] }>("/api/setup");
     setProfiles(setup.profiles);
     if (!setup.configured) { setPhase("setup"); return; }
-    try { await loadBootstrap(); } catch { setPhase("login"); }
+    try { await loadBootstrap(); } catch {
+      // La app del Mac entra sola (sin PIN) si trae su llave; si no, se pide el PIN.
+      const app = await fetch("/api/auth/app", { method: "POST" }).catch(() => null);
+      if (app?.ok) { try { await loadBootstrap(); return; } catch { /* sigue al PIN */ } }
+      setPhase("login");
+    }
   }, [loadBootstrap]);
 
   useEffect(() => {

@@ -84,7 +84,10 @@ label span { color: var(--muted); font-weight: 400; }
 .profile-picker button { position: relative; border: 1px solid var(--line); background: white; border-radius: 14px; padding: 17px 10px; display: grid; place-items: center; gap: 8px; cursor: pointer; }
 .profile-picker button.selected { border-color: #e58a6e; background: #fff8f4; box-shadow: 0 0 0 2px var(--accent-soft); }
 .profile-picker button > svg { position: absolute; right: 9px; top: 9px; color: var(--accent); }
-.login-card form { display: grid; gap: 14px; text-align: left; }
+.login-card form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; text-align: left; }
+.login-card label, .login-card input, .login-card .primary-button { min-width: 0; max-width: 100%; }
+.login-card label { display: grid; gap: 8px; }
+.login-card input { width: 100%; }
 .pin-input { height: 48px; border-radius: 11px; padding: 0 16px; font-size: 23.6px; letter-spacing: .32em; text-align: center; }
 .login-footnote { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14.16px; margin-top: 22px; }
 

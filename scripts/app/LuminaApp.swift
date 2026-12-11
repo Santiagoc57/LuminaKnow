@@ -77,6 +77,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   }
 
   func load(_ url: URL) {
+    // En este Mac la app entra sin PIN: le pasa a LUMINA la llave guardada solo para tu usuario.
+    let keyPath = NSHomeDirectory() + "/Library/Application Support/LUMINA/app-key"
+    if isLocal(url), let key = try? String(contentsOfFile: keyPath, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty,
+       let cookie = HTTPCookie(properties: [.name: "lumina_app_key", .value: key, .domain: url.host ?? "localhost", .path: "/"]) {
+      web.configuration.websiteDataStore.httpCookieStore.setCookie(cookie) { self.web.load(URLRequest(url: url)) }
+      return
+    }
     web.load(URLRequest(url: url))
   }
 

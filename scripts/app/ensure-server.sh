@@ -7,6 +7,8 @@ STATE="$HOME/Library/Application Support/LUMINA"
 LOGS="$HOME/Library/Logs/LUMINA"
 LABEL="com.lumina.server"
 mkdir -p "$STATE" "$LOGS"
+# Llave de la app de este Mac: con ella LUMINA.app entra sin PIN. Solo la lee tu usuario; el celular no la tiene.
+[ -s "$STATE/app-key" ] || (umask 077; openssl rand -hex 32 > "$STATE/app-key")
 code_version() {
   if [ -d "$ROOT/.git" ]; then echo "$(cd "$ROOT" && git rev-parse HEAD 2>/dev/null)-$(cd "$ROOT" && (git diff HEAD; git ls-files --others --exclude-standard) 2>/dev/null | shasum | cut -c1-12)"
   else cat "$ROOT/.lumina-code-version" 2>/dev/null; fi

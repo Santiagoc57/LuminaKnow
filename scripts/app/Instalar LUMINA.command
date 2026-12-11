@@ -30,6 +30,9 @@ mkdir -p data
 rm -rf "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app"
 ditto "$CLOUD/LUMINA.app" "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app"
 /usr/libexec/PlistBuddy -c "Set :LuminaRoot $DEST" "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app/Contents/Info.plist"
+# macOS 14 y anteriores no redondean los iconos: se usa la versión ya redondeada.
+R="${LUMINA_APPS_DIR:-/Applications}/LUMINA.app/Contents/Resources"
+[ "$(sw_vers -productVersion | cut -d. -f1)" -lt 26 ] && [ -f "$R/LUMINA-rounded.icns" ] && cp "$R/LUMINA-rounded.icns" "$R/LUMINA.icns"
 xattr -dr com.apple.quarantine "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app" 2>/dev/null || true
 codesign --force --deep --sign - "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app" >/dev/null 2>&1 || true
 echo "Listo. Abriendo LUMINA…"

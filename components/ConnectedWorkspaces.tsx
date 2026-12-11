@@ -642,6 +642,13 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
     catch (cause) { window.alert(cause instanceof Error ? cause.message : "No se pudo cambiar el espacio."); }
   };
   const [dropping, setDropping] = useState(false);
+  // El marco punteado de «suelta aquí» nunca se queda pegado: se quita al soltar fuera, cancelar o mover el ratón.
+  useEffect(() => {
+    if (!dropping) return;
+    const clear = () => setDropping(false);
+    window.addEventListener("drop", clear); window.addEventListener("dragend", clear); window.addEventListener("mousemove", clear); window.addEventListener("blur", clear);
+    return () => { window.removeEventListener("drop", clear); window.removeEventListener("dragend", clear); window.removeEventListener("mousemove", clear); window.removeEventListener("blur", clear); };
+  }, [dropping]);
   const [upload, setUpload] = useState<{ text: string; error: boolean } | null>(null);
   const [dateBasis, setDateBasis] = useState<"saved" | "published">("saved");
   const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month" | "year">("all");
@@ -1006,7 +1013,7 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
     return <HomeVideoCard key={video.id} video={video} collections={collections} tags={tags} selected={selection.has(video.id)} onTagFilter={(tagId) => { setTagFilter(tagId); changeMode("overview"); }} onToggleSelection={() => setSelectedIds((current) => current.includes(video.id) ? current.filter((id) => id !== video.id) : [...current, video.id])} onOpen={() => onPreview ? onPreview(video.id) : opensInternally ? onOpenVideo(video.id) : window.open(video.url, "_blank", "noopener,noreferrer")} onChanged={onRefresh} />;
   };
 
-  return <main className={`knowledge-home mode-${mode} ${mode === "overview" ? `view-${shownView}` : ""} ${dropping ? "lv-dropping" : ""}`} onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDropping(true); } }} onDragLeave={(event) => { if (event.currentTarget === event.target) setDropping(false); }} onDrop={(event) => { if (!event.dataTransfer.types.includes("Files")) return; event.preventDefault(); setDropping(false); void uploadImages([...event.dataTransfer.files]); }}>
+  return <main className={`knowledge-home mode-${mode} ${mode === "overview" ? `view-${shownView}` : ""} ${dropping ? "lv-dropping" : ""}`} onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDropping(true); } }} onDragLeave={(event) => { const next = event.relatedTarget as Node | null; if (!next || !event.currentTarget.contains(next)) setDropping(false); }} onDrop={(event) => { if (!event.dataTransfer.types.includes("Files")) return; event.preventDefault(); setDropping(false); void uploadImages([...event.dataTransfer.files]); }}>
     <header className={`home-library-toolbar ${filtersOpen ? "filters-open" : ""}`}>
       {/* Al abrir un espacio nada cambia de sitio: el buscador sigue aquí y su bolita se pone negra. */}
       <>

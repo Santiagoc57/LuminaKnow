@@ -19,6 +19,16 @@ for size in 16 32 128 256 512; do
   double=$((size * 2)); [ $double -le 1024 ] && sips -z $double $double "$ROOT/public/m/icon-512.png" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/LUMINA.icns"
+# Versión ya redondeada para macOS 14 y anteriores (macOS 26 redondea solo); el instalador elige cuál usar.
+swiftc -O -o "$BUILD/round-icon" "$ROOT/scripts/app/round-icon.swift" -framework AppKit
+"$BUILD/round-icon" "$ROOT/public/m/icon-512.png" "$BUILD/round.png"
+ROUNDSET="$(mktemp -d)/LUMINA.iconset"; mkdir -p "$ROUNDSET"
+for size in 16 32 128 256 512; do
+  sips -z $size $size "$BUILD/round.png" --out "$ROUNDSET/icon_${size}x${size}.png" >/dev/null
+  sips -z $((size * 2)) $((size * 2)) "$BUILD/round.png" --out "$ROUNDSET/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$ROUNDSET" -o "$APP/Contents/Resources/LUMINA-rounded.icns"
+[ "$(sw_vers -productVersion | cut -d. -f1)" -lt 26 ] && cp "$APP/Contents/Resources/LUMINA-rounded.icns" "$APP/Contents/Resources/LUMINA.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
