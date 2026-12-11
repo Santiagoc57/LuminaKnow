@@ -440,15 +440,15 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     // Podcast o audio: carátula, reproductor si es un archivo directo, y el resumen minuto a minuto con la transcripción.
     const at = (seconds: number) => <span className="lv-audio-time">{formatTimestamp(seconds)}</span>;
     return <div className="lv-reading lv-audio">
-      {tiktokId(video.url) && <TikTokPlayer id={tiktokId(video.url)!} cover={artwork} />}
-      <div className="lv-audio-stage">
-        {tiktokId(video.url) ? null : artwork ? <img src={artwork} alt="" referrerPolicy="no-referrer" /> : <span className="lv-audio-art"><Headphones size={44} /></span>}
+      {tiktokId(video.url) && <TikTokPlayer id={tiktokId(video.url)!} cover={artwork} url={video.url} />}
+      {!tiktokId(video.url) && <div className="lv-audio-stage">
+        {artwork ? <img src={artwork} alt="" referrerPolicy="no-referrer" /> : <span className="lv-audio-art"><Headphones size={44} /></span>}
         <div>
           <h2>{video.title}</h2>
           {video.channel && <p>{video.channel}{video.durationSeconds ? ` · ${Math.round(video.durationSeconds / 60)} min` : ""}</p>}
           {isAudioFileUrl(video.url) ? <audio controls preload="none" src={video.url} /> : <a className="lv-audio-open" href={video.url} target="_blank" rel="noreferrer"><Play size={14} fill="currentColor" /> {isTikTokUrl(video.url) ? "Ver en TikTok" : "Escuchar en el original"}</a>}
         </div>
-      </div>
+      </div>}
       <LooseClips highlights={highlights} texts={[...transcript.map((chunk) => chunk.text), video.description]} />
       <section className="lv-tldw">
         <h2>Minuto a minuto</h2>
@@ -1432,7 +1432,7 @@ export function MosaicCard({ video, onOpen, selected = false, selecting = false,
   return <div className={`lv-tile src-${accent.key} ${artwork ? "has-art" : isQuote ? "is-quote" : "is-text"} ${selected ? "selected" : ""}`} aria-pressed={selecting ? selected : undefined}
     {...pressable(press)}
     onMouseDown={(event) => { if (event.shiftKey || event.metaKey || event.ctrlKey) event.preventDefault(); }}
-    draggable={!selecting}
+    draggable
     onDragStart={(event) => dragOut(event, video)}
     onClick={(event) => { if (Date.now() - ctrlToggled.current < 400) return; const modifier = event.metaKey || event.ctrlKey; if (onToggleSelect && (modifier || selecting)) onToggleSelect(event.shiftKey && selecting); else onOpen(); }}
     onContextMenu={(event) => { if (event.ctrlKey && onToggleSelect) { event.preventDefault(); ctrlToggled.current = Date.now(); onToggleSelect(false); return; } if (!onMenu) return; event.preventDefault(); onMenu(event.clientX, event.clientY); }}
@@ -1510,11 +1510,17 @@ function dragOut(event: React.DragEvent, video: AppVideo) {
 }
 
 // Icono pequeño que dice qué es cada tarjeta (video, web, imagen, PDF…).
+// Logo de TikTok (trazo de Simple Icons, dominio público): lucide no lo trae.
+export function TikTokIcon({ size = 12 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" /></svg>;
+}
+
 function TileKind({ video }: { video: AppVideo }) {
   let host = "";
   try { host = new URL(video.url).hostname; } catch { host = ""; }
-  const label = host.includes("github.com") ? "GitHub" : video.sourceType === "x" ? "Publicación de X" : video.sourceType === "reddit" ? "Reddit" : TYPE_CHIPS[video.sourceType]?.label || "Fuente";
-  const content = host.includes("github.com") ? <Github size={11} />
+  const label = isTikTokUrl(video.url) ? "TikTok" : host.includes("github.com") ? "GitHub" : video.sourceType === "x" ? "Publicación de X" : video.sourceType === "reddit" ? "Reddit" : TYPE_CHIPS[video.sourceType]?.label || "Fuente";
+  const content = isTikTokUrl(video.url) ? <TikTokIcon size={11} />
+    : host.includes("github.com") ? <Github size={11} />
     : video.sourceType === "x" ? <b>𝕏</b>
     : video.sourceType === "reddit" ? <b>r/</b>
     : video.sourceType === "youtube" ? <Play size={10} fill="currentColor" />
@@ -1950,25 +1956,41 @@ const TEMPLATE_LABELS: Record<SummaryTemplate["kind"], { title: string; items: s
 function TemplateCard({ template }: { template: SummaryTemplate }) {
   const label = TEMPLATE_LABELS[template.kind];
   const list = (title: string, rows: string[], ordered = false) => rows.length > 0 && title ? <div><h5>{title}</h5>{ordered ? <ol>{rows.map((row, index) => <li key={index}>{row.replace(/^\d+[.)]\s*/, "")}</li>)}</ol> : <ul>{rows.map((row, index) => <li key={index}>{row}</li>)}</ul>}</div> : null;
-  return <section className={`lv-template kind-${template.kind}`}>
-    <h4>{label.title}</h4>
+  // Plegada: se abre cuando la necesitas (receta, pasos…), para no tapar el resumen.
+  return <details className={`lv-template kind-${template.kind}`}>
+    <summary><h4>{label.title}</h4><ChevronDown size={15} /></summary>
     {template.items.length > 0 && <div><h5>{label.items}</h5><ul className="lv-template-items">{template.items.map((item, index) => <li key={index}><b>{item.name}</b>{item.detail && <span>{item.detail}</span>}</li>)}</ul></div>}
     {list(label.facts, template.facts, template.kind === "recipe" || template.kind === "tutorial")}
     {list(label.pros, template.pros)}
     {list(label.cons, template.cons)}
-  </section>;
+  </details>;
 }
 
 // TikTok dentro de LUMINA, como mymind: portada vertical con ▶; al pulsar, el reproductor oficial de TikTok.
 const tiktokId = (url: string) => isTikTokUrl(url) ? url.match(/\/video\/(\d{8,})/)?.[1] ?? null : null;
-function TikTokPlayer({ id, cover }: { id: string; cover: string }) {
+function TikTokPlayer({ id, cover, url }: { id: string; cover: string; url: string }) {
+  // ¿Está la copia del video en el Mac? Si está: ▶ la reproduce aquí y al lado salen TikTok y copiar enlace.
+  // Si no: ▶ lleva a TikTok.
+  const [local, setLocal] = useState<boolean | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [missing, setMissing] = useState(false);
-  return <div className="lv-tiktok">
-    {playing && !missing ? <video src={`/api/media/tiktok_${id}.mp4`} poster={cover || undefined} controls autoPlay playsInline onError={() => setMissing(true)} />
-      : <button type="button" onClick={() => missing ? window.open(`https://www.tiktok.com/@/video/${id}`, "_blank", "noopener") : setPlaying(true)} aria-label="Reproducir el video" style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
-        <span className="lv-tiktok-play"><Play size={30} fill="currentColor" /></span>
-        {missing && <small className="lv-tiktok-note">La copia aún no está en tu Mac · abrir en TikTok</small>}
-      </button>}
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void fetch(`/api/media/tiktok_${id}.mp4`, { method: "HEAD" }).then((response) => { if (alive) setLocal(response.ok); }).catch(() => { if (alive) setLocal(false); });
+    return () => { alive = false; };
+  }, [id]);
+  const openTikTok = () => window.open(url, "_blank", "noopener");
+  const copy = () => { void navigator.clipboard.writeText(url).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }); };
+  return <div className="lv-tiktok-wrap">
+    <div className="lv-tiktok">
+      {playing && local ? <video src={`/api/media/tiktok_${id}.mp4`} poster={cover || undefined} controls autoPlay playsInline onError={() => { setLocal(false); setPlaying(false); }} />
+        : <button type="button" onClick={() => local ? setPlaying(true) : openTikTok()} aria-label={local === false ? "Ver en TikTok" : "Reproducir el video"} style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
+          <span className="lv-tiktok-play"><Play size={30} fill="currentColor" /></span>
+        </button>}
+    </div>
+    <div className="lv-tiktok-rail">
+      {local && <button type="button" onClick={openTikTok} title="Ver en TikTok" aria-label="Ver en TikTok"><TikTokIcon size={17} /></button>}
+      <button type="button" onClick={copy} title={copied ? "Enlace copiado" : "Copiar enlace"} aria-label="Copiar enlace">{copied ? <Check size={17} /> : <Link2 size={17} />}</button>
+    </div>
   </div>;
 }

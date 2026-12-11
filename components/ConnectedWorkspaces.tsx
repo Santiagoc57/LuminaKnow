@@ -943,12 +943,56 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
     return () => window.clearTimeout(timer);
   }, [upload]);
 
+  // ⌘A (fuera de un campo de texto) selecciona todas las tarjetas que se ven, no el texto de la página.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "a" || event.shiftKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']")) return;
+      if (mode !== "overview" || document.querySelector(".lv-modal, .modal-backdrop")) return;
+      event.preventDefault();
+      window.getSelection()?.removeAllRanges();
+      setSelectedIds(filteredVideos.map((video) => video.id));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [filteredVideos, mode]);
   useEffect(() => {
     if (!selectedIds.length) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !document.querySelector(".lv-modal")) setSelectedIds([]); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedIds.length]);
+  // Al arrastrar una tarjeta (o varias seleccionadas) sale abajo un recuadro con tus espacios: suéltala en uno para
+  // meterla ahí, o en «Nuevo espacio» para crear uno con ellas.
+  const [cardDrag, setCardDrag] = useState(false);
+  const [dockTarget, setDockTarget] = useState<string | null>(null);
+  useEffect(() => {
+    const start = (event: DragEvent) => { if (event.dataTransfer?.types.includes("application/x-lumina-source")) setCardDrag(true); };
+    const end = () => { setCardDrag(false); setDockTarget(null); };
+    window.addEventListener("dragstart", start); window.addEventListener("dragend", end); window.addEventListener("drop", end);
+    return () => { window.removeEventListener("dragstart", start); window.removeEventListener("dragend", end); window.removeEventListener("drop", end); };
+  }, []);
+  const draggedIds = (event: React.DragEvent) => { const id = event.dataTransfer.getData("application/x-lumina-source"); return !id ? [] : selectedIds.includes(id) ? selectedIds : [id]; };
+  async function dropIntoSpace(event: React.DragEvent, spaceId: string | null) {
+    event.preventDefault();
+    const ids = draggedIds(event);
+    setCardDrag(false); setDockTarget(null);
+    if (!ids.length) return;
+    try {
+      let target = spaceId;
+      if (!target) {
+        const name = window.prompt(`Nombre del nuevo espacio para ${ids.length} ${ids.length === 1 ? "tarjeta" : "tarjetas"}`)?.trim();
+        if (!name) return;
+        const { space } = await readJson<{ space: SmartSpace }>("/api/spaces", { method: "POST", body: JSON.stringify({ name, videoId: ids[0] }) });
+        target = space.id;
+        if (ids.length === 1) { setSelectedIds([]); await onRefresh(); return; }
+      }
+      await readJson("/api/videos/bulk", { method: "POST", body: JSON.stringify({ videoIds: ids, action: "add_space", spaceId: target }) });
+      setSelectedIds([]);
+      await onRefresh();
+    } catch (cause) { setBulkError(cause instanceof Error ? cause.message : "No se pudo añadir al espacio."); }
+  }
   async function addSelectionToNewSpace() {
     const name = window.prompt(`Nombre de la nuevo espacio para ${selectedIds.length} ${selectedIds.length === 1 ? "fuente" : "fuentes"}`)?.trim();
     if (!name) return;
@@ -1022,7 +1066,9 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
           if (tagSuggestions.length && (event.key === "Enter" || event.key === "Tab")) { event.preventDefault(); chooseTag(tagSuggestions[Math.min(tagCursor, tagSuggestions.length - 1)].name); return; }
           if (event.key === "Escape") (event.target as HTMLInputElement).blur();
           const parts = queryPills(query);
+          // Borrar con el buscador vacío quita la última etiqueta elegida (y después el filtro de etiqueta de la barra lateral).
           if (event.key === "Backspace" && !parts.text && parts.pills.length) { event.preventDefault(); setQuery(parts.pills.slice(0, -1).map((item) => item.token).join(" ")); }
+          else if (event.key === "Backspace" && !parts.text && tagFilter) { event.preventDefault(); setTagFilter(""); }
         }} onChange={(event) => { const parts = queryPills(query); setQuery([...parts.pills.map((item) => item.token), event.target.value].join(" ").replace(/^\s+/, "")); changeMode("overview"); }} placeholder={queryPills(query).pills.length ? "" : dictation.state === "recording" ? "Escuchando…" : dictation.state === "working" ? "Pasando tu voz a texto…" : activeSpace ? `Buscar en ${activeSpace.name}…` : "Buscar en Lúmina…"} /><button type="button" className={`lv-search-mic ${dictation.state}`} onClick={dictation.toggle} disabled={dictation.state === "working"} aria-pressed={dictation.state === "recording"} aria-label={dictation.state === "recording" ? "Terminar de dictar" : "Buscar con la voz"} title={dictation.state === "recording" ? "Terminar de dictar" : "Buscar con la voz"}>{dictation.state === "working" ? <LoaderCircle className="spin" size={17} /> : dictation.state === "recording" ? <Square size={14} /> : <Mic size={18} />}</button><kbd>⌘ K</kbd></label></div>{deferredQuery.trim() && !activeSpace && <button className="lv-save-space" onClick={() => setSavingSpace(true)}><Layers size={14} /> Guardar como espacio inteligente</button>}</div>
       </>
       <div className="home-toolbar-actions"><div className="home-view-toggle"><button className={view === "mosaic" ? "active" : ""} onClick={() => { changeMode("overview"); changeView("mosaic"); }} title="Mosaico" aria-label="Mosaico"><LayoutGrid size={15} /></button><button className={view === "reader" ? "active" : ""} onClick={() => { changeMode("overview"); changeView("reader"); }} title="Lista y lector" aria-label="Lista y lector"><BookOpen size={15} /></button><button className={view === "cards" ? "active" : ""} onClick={() => { changeMode("overview"); changeView("cards"); }} title="Tarjetas" aria-label="Tarjetas"><Grid2X2 size={15} /></button></div><div className="lv-add-menu"><button className="primary-button home-add-button lv-round-add" onClick={() => setAddMenu((current) => !current)} aria-expanded={addMenu} aria-haspopup="menu" aria-label="Agregar" title="Agregar"><Plus size={20} /></button>
@@ -1090,6 +1136,19 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
         </>}
       </div>}
     </div>
+    {cardDrag && <div className="lv-drag-dock" aria-label="Soltar en un espacio">
+      <small>Suéltala en un espacio</small>
+      <div>
+        {spaces.map((space) => <button key={space.id} className={dockTarget === space.id ? "over" : ""}
+          onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDockTarget(space.id); }}
+          onDragLeave={() => setDockTarget((current) => current === space.id ? null : current)}
+          onDrop={(event) => void dropIntoSpace(event, space.id)}><i style={{ borderColor: space.color, background: dockTarget === space.id ? space.color : undefined }} />{space.name}</button>)}
+        <button className={`new ${dockTarget === "new" ? "over" : ""}`}
+          onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDockTarget("new"); }}
+          onDragLeave={() => setDockTarget((current) => current === "new" ? null : current)}
+          onDrop={(event) => void dropIntoSpace(event, null)}><Plus size={14} /> Nuevo espacio</button>
+      </div>
+    </div>}
     {selectedIds.length > 0 && mode === "overview" && <SelectionBar count={selectedIds.length} tags={tags} spaces={spaces} collections={collections} busy={bulkBusy} error={bulkError}
       onTag={(tagId) => void bulkAction("add_tags", { tagIds: [tagId] })}
       onSpace={(spaceId) => void bulkAction("add_space", { spaceId })}

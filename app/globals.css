@@ -1380,7 +1380,7 @@ body { font-size: 15.58px; }
 
 .lv-insight { display: flex; flex-direction: column; gap: 20px; min-height: 0; overflow-y: auto; padding: 24px 20px; background: #f4f3f0; border-left: 1px solid var(--soft-line); }
 .lv-insight > header { display: grid; gap: 5px; padding-right: 26px; }
-.lv-insight > header strong { font: 600 15.5px/1.3 "Manrope", sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lv-insight > header strong { font: 600 15.5px/1.3 "Manrope", sans-serif; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .lv-insight > header small { color: var(--muted); font-size: 11.8px; }
 .lv-insight > header a { text-decoration: underline; }
 .lv-insight h3 { margin: 0 0 8px; color: var(--muted); font-size: 10.8px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; }
@@ -3165,3 +3165,44 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .connect-prompt small { color: var(--muted); font-size: 12.5px; }
 .connect-prompt button { min-height: 34px; padding: 0 14px; border-radius: 9px; }
 :root[data-theme="dark"] .connect-prompt { background: #22211e; border-color: #34322e; }
+
+/* Mosaico en columnas: cada tarjeta como bloque en línea, para que el espacio de abajo de una tarjeta no pase al
+   principio de la columna siguiente (tarjetas que empezaban más abajo). Capa propia: en Safari/WebKit las tarjetas
+   que se mueven al pasar el ratón dentro de columnas titilaban. Un poco de aire arriba para que el borde naranja no se corte. */
+.lv-mosaic { padding-top: 4px; }
+.lv-mosaic > * { display: inline-block; width: 100%; vertical-align: top; -webkit-column-break-inside: avoid; break-inside: avoid; transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+
+/* Plantilla (receta, pasos…) plegada por defecto. */
+.lv-template > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+.lv-template > summary::-webkit-details-marker { display: none; }
+.lv-template > summary svg { color: var(--muted); transition: transform .15s; }
+.lv-template[open] > summary svg { transform: rotate(180deg); }
+.lv-template:not([open]) { gap: 0; }
+
+/* TikTok: reproductor con botones a la derecha (abrir en TikTok y copiar enlace). */
+.lv-tiktok-wrap { display: flex; justify-content: center; align-items: flex-start; gap: 12px; margin: 0 auto 18px; }
+.lv-tiktok-wrap .lv-tiktok { margin: 0; }
+.lv-tiktok-rail { display: grid; gap: 10px; padding-top: 4px; }
+.lv-tiktok-rail button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); display: grid; place-items: center; cursor: pointer; transition: transform .12s, background .12s; }
+.lv-tiktok-rail button:hover { background: #f4f1ec; transform: translateY(-1px); }
+:root[data-theme="dark"] .lv-tiktok-rail button { background: #22211e; border-color: #2c2a26; color: #eee; }
+
+/* El filtro elegido arriba (Todo, Videos, TikTok…) va en naranja, como las etiquetas seleccionadas. */
+.library-scope-top button.active, .home-search-filters .library-scope-top button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.library-scope-top button.active svg, .library-scope-top button.active span, .home-search-filters .library-scope-top button.active svg, .home-search-filters .library-scope-top button.active span { color: #fff; }
+
+/* Etiqueta elegida en el buscador: naranja. */
+.lv-query-pill { background: var(--accent); }
+.lv-query-pill i { border-color: rgba(255,255,255,.8); }
+
+/* Recuadro de abajo al arrastrar tarjetas: tus espacios como destinos. */
+.lv-drag-dock { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; max-width: min(900px, calc(100vw - 120px)); padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,.96); border: 1px solid var(--line); box-shadow: 0 18px 48px rgba(30,25,18,.18); display: grid; gap: 8px; animation: lv-dock-in .16s ease-out; }
+.lv-drag-dock small { color: var(--muted); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.lv-drag-dock > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.lv-drag-dock button { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border-radius: 99px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 13px; font-weight: 600; cursor: copy; transition: transform .12s, border-color .12s, background .12s; }
+.lv-drag-dock button i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid; }
+.lv-drag-dock button.new { border-style: dashed; color: var(--accent-dark); }
+.lv-drag-dock button.over { transform: scale(1.06); border-color: var(--accent); background: #fff3ee; }
+@keyframes lv-dock-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+:root[data-theme="dark"] .lv-drag-dock { background: rgba(30,29,26,.96); border-color: #2c2a26; }
+:root[data-theme="dark"] .lv-drag-dock button { background: #22211e; border-color: #34312c; color: #eee; }

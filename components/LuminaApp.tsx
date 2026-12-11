@@ -57,7 +57,8 @@ import { matchesLibraryQuery, parseLibraryQuery } from "@/lib/library-query";
 import { isProvisionalSummary } from "@/lib/summary";
 import { BulkTaggingModal, GraphWorkspace, KnowledgeHome } from "./ConnectedWorkspaces";
 import { DailyReview } from "./ReviewViews";
-import { DetailModal, SerendipityWorkspace, SpacesWorkspace, spaceVideos } from "./DiscoverViews";
+import { DetailModal, SerendipityWorkspace, SpacesWorkspace, spaceVideos, TikTokIcon } from "./DiscoverViews";
+import { isTikTokUrl } from "@/lib/utils";
 import { UnifiedChatWorkspace } from "./UnifiedChat";
 
 type Profile = { id: string; name: string; avatarColor: string };
@@ -82,7 +83,7 @@ type AppSurface = "home" | "ask" | "video" | "collection" | "graph" | "chat" | "
 type TranscriptChunk = { id: number; ordinal: number; startSeconds: number; endSeconds: number; text: string };
 type ChatMessage = { id?: string; role: "user" | "assistant"; content: string; citations?: Citation[]; pending?: boolean };
 type Detail = { video: AppVideo; transcript: TranscriptChunk[]; messages: ChatMessage[] };
-type LibraryScope = "all" | "notes" | "pdfs" | "youtube" | "images" | "social" | "article" | "github" | "web" | "unsorted" | "archived" | null;
+type LibraryScope = "all" | "notes" | "pdfs" | "youtube" | "tiktok" | "images" | "social" | "article" | "github" | "web" | "unsorted" | "archived" | null;
 
 
 
@@ -1043,6 +1044,7 @@ function ShelfPanel({ videos, onOpen }: { videos: AppVideo[]; onOpen: (id: strin
 
 function filterByScope(videos: AppVideo[], scope: Exclude<LibraryScope, null>) {
   if (scope === "youtube") return videos.filter((video) => video.sourceType === "youtube" || video.sourceType === "audio");
+  if (scope === "tiktok") return videos.filter((video) => isTikTokUrl(video.url));
   if (scope === "images") return videos.filter((video) => video.sourceType === "image");
   if (scope === "notes") return videos.filter((video) => video.sourceType === "note");
   if (scope === "pdfs") return videos.filter((video) => video.sourceType === "pdf");
@@ -1065,6 +1067,7 @@ function LibraryScopeNavigation({ data, libraryScope, onLibraryScope, placement 
   const items = [
     { id: "all" as const, label: "Toda la biblioteca", icon: <Library size={15} />, count: videos.length },
     { id: "youtube" as const, label: "Videos", icon: <Play size={15} />, count: videos.filter((video) => video.sourceType === "youtube" || video.sourceType === "audio").length },
+    { id: "tiktok" as const, label: "TikTok", icon: <TikTokIcon size={14} />, count: videos.filter((video) => isTikTokUrl(video.url)).length },
     { id: "notes" as const, label: "Notas", icon: <NotebookPen size={15} />, count: videos.filter((video) => video.sourceType === "note").length },
     { id: "pdfs" as const, label: "PDF", icon: <FileText size={15} />, count: videos.filter((video) => video.sourceType === "pdf").length },
     { id: "images" as const, label: "Imágenes", icon: <ImageIcon size={15} />, count: videos.filter((video) => video.sourceType === "image").length },
