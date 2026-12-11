@@ -5,9 +5,14 @@ export const runtime = "nodejs";
 
 export function OPTIONS(request: Request) { return extensionOptions(request); }
 
-// Solo la extensión (origen moz-extension:// o chrome-extension://) puede pedir conexión.
-// Y solo desde este Mac (dirección de origen local), nunca desde otro aparato de la red de la casa.
-const fromExtension = (request: Request) => /^(chrome-extension|moz-extension):\/\//.test(request.headers.get("origin") || "") && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test((request.headers.get("x-forwarded-for") || "").split(",")[0].trim());
+// Solo desde este Mac (dirección local), nunca desde otro aparato de la red. Firefox a veces no manda
+// «Origin» en las peticiones de la extensión: se acepta sin origen, pero nunca el de una página web.
+// La puerta real es que tú pulses «Permitir» en LUMINA; la consulta de estado además exige el secreto.
+const fromExtension = (request: Request) => {
+  const origin = request.headers.get("origin") || "";
+  const okOrigin = !origin || origin === "null" || /^(chrome-extension|moz-extension):\/\//.test(origin);
+  return okOrigin && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test((request.headers.get("x-forwarded-for") || "").split(",")[0].trim());
+};
 
 export async function POST(request: Request) {
   try {
