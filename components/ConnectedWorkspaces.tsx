@@ -1069,6 +1069,7 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
           // Borrar con el buscador vacío quita la última etiqueta elegida (y después el filtro de etiqueta de la barra lateral).
           if (event.key === "Backspace" && !parts.text && parts.pills.length) { event.preventDefault(); setQuery(parts.pills.slice(0, -1).map((item) => item.token).join(" ")); }
           else if (event.key === "Backspace" && !parts.text && tagFilter) { event.preventDefault(); setTagFilter(""); }
+          else if (event.key === "Backspace" && !parts.text && activeSpace && onClearSpace) { event.preventDefault(); onClearSpace(); }
         }} onChange={(event) => { const parts = queryPills(query); setQuery([...parts.pills.map((item) => item.token), event.target.value].join(" ").replace(/^\s+/, "")); changeMode("overview"); }} placeholder={queryPills(query).pills.length ? "" : dictation.state === "recording" ? "Escuchando…" : dictation.state === "working" ? "Pasando tu voz a texto…" : activeSpace ? `Buscar en ${activeSpace.name}…` : "Buscar en Lúmina…"} /><button type="button" className={`lv-search-mic ${dictation.state}`} onClick={dictation.toggle} disabled={dictation.state === "working"} aria-pressed={dictation.state === "recording"} aria-label={dictation.state === "recording" ? "Terminar de dictar" : "Buscar con la voz"} title={dictation.state === "recording" ? "Terminar de dictar" : "Buscar con la voz"}>{dictation.state === "working" ? <LoaderCircle className="spin" size={17} /> : dictation.state === "recording" ? <Square size={14} /> : <Mic size={18} />}</button><kbd>⌘ K</kbd></label></div>{deferredQuery.trim() && !activeSpace && <button className="lv-save-space" onClick={() => setSavingSpace(true)}><Layers size={14} /> Guardar como espacio inteligente</button>}</div>
       </>
       <div className="home-toolbar-actions"><div className="home-view-toggle"><button className={view === "mosaic" ? "active" : ""} onClick={() => { changeMode("overview"); changeView("mosaic"); }} title="Mosaico" aria-label="Mosaico"><LayoutGrid size={15} /></button><button className={view === "reader" ? "active" : ""} onClick={() => { changeMode("overview"); changeView("reader"); }} title="Lista y lector" aria-label="Lista y lector"><BookOpen size={15} /></button><button className={view === "cards" ? "active" : ""} onClick={() => { changeMode("overview"); changeView("cards"); }} title="Tarjetas" aria-label="Tarjetas"><Grid2X2 size={15} /></button></div><div className="lv-add-menu"><button className="primary-button home-add-button lv-round-add" onClick={() => setAddMenu((current) => !current)} aria-expanded={addMenu} aria-haspopup="menu" aria-label="Agregar" title="Agregar"><Plus size={20} /></button>
@@ -1149,7 +1150,9 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
           onDrop={(event) => void dropIntoSpace(event, null)}><Plus size={14} /> Nuevo espacio</button>
       </div>
     </div>}
-    {selectedIds.length > 0 && mode === "overview" && <SelectionBar count={selectedIds.length} tags={tags} spaces={spaces} collections={collections} busy={bulkBusy} error={bulkError}
+    {selectedIds.length > 0 && mode === "overview" && <SelectionBar count={selectedIds.length} tags={tags} spaces={spaces}
+      selectedTags={(() => { const counts = new Map<string, { id: string; name: string; count: number }>(); for (const video of videos) if (selection.has(video.id)) for (const tag of video.tags) { const entry = counts.get(tag.id) ?? { id: tag.id, name: tag.name, count: 0 }; entry.count += 1; counts.set(tag.id, entry); } return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)); })()}
+      onRemoveTags={(tagIds) => { if (tagIds.length) void bulkAction("remove_tags", { tagIds }); }} collections={collections} busy={bulkBusy} error={bulkError}
       onTag={(tagId) => void bulkAction("add_tags", { tagIds: [tagId] })}
       onSpace={(spaceId) => void bulkAction("add_space", { spaceId })}
       onCollection={(collectionId) => void bulkAction("add_collection", { collectionId })}
@@ -1401,12 +1404,13 @@ export function GraphWorkspace({ onOpenVideo, focusVideoId, collections = [], ta
 }
 
 // Barra de selección como la de mymind: arriba, discreta y con lo esencial. Lo demás, en «Más».
-function SelectionBar({ count, tags, spaces, collections, busy, error, onTag, onSpace, onCollection, onNewSpace, onArchive, onDelete, onAi, onProcess, onRelate, onCancel }: {
-  count: number; tags: LibraryTag[]; spaces: SmartSpace[]; collections: Collection[]; busy: boolean; error: string;
+function SelectionBar({ count, tags, selectedTags, onRemoveTags, spaces, collections, busy, error, onTag, onSpace, onCollection, onNewSpace, onArchive, onDelete, onAi, onProcess, onRelate, onCancel }: {
+  count: number; tags: LibraryTag[]; spaces: SmartSpace[];
+  selectedTags: Array<{ id: string; name: string; count: number }>; onRemoveTags: (ids: string[]) => void; collections: Collection[]; busy: boolean; error: string;
   onTag: (id: string) => void; onSpace: (id: string) => void; onCollection: (id: string) => void; onNewSpace: () => void;
   onArchive: () => void; onDelete: () => void; onAi: () => void; onProcess: () => void; onRelate?: () => void; onCancel: () => void;
 }) {
-  const [open, setOpen] = useState<"tags" | "space" | "more" | null>(null);
+  const [open, setOpen] = useState<"tags" | "untag" | "space" | "more" | null>(null);
   const [filter, setFilter] = useState("");
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") { if (open) setOpen(null); else onCancel(); } };
@@ -1414,7 +1418,7 @@ function SelectionBar({ count, tags, spaces, collections, busy, error, onTag, on
     return () => window.removeEventListener("keydown", key);
   }, [open, onCancel]);
   const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
-  const toggle = (menu: "tags" | "space" | "more") => { setFilter(""); setOpen((current) => current === menu ? null : menu); };
+  const toggle = (menu: "tags" | "untag" | "space" | "more") => { setFilter(""); setOpen((current) => current === menu ? null : menu); };
   const pick = (action: () => void) => { setOpen(null); action(); };
   const shownTags = tags.filter((tag) => !filter || fold(tag.name).includes(fold(filter))).slice(0, 40);
   const shownSpaces = spaces.filter((space) => !filter || fold(space.name).includes(fold(filter)));
@@ -1427,6 +1431,18 @@ function SelectionBar({ count, tags, spaces, collections, busy, error, onTag, on
         {open === "tags" && <div className="lv-selection-menu">
           <input autoFocus placeholder="Buscar etiqueta…" value={filter} onChange={(event) => setFilter(event.target.value)} />
           <div>{shownTags.map((tag) => <button key={tag.id} onClick={() => pick(() => onTag(tag.id))}><i style={{ background: tag.color }} />{tag.name}</button>)}{!shownTags.length && <small>Sin resultados</small>}</div>
+        </div>}
+      </div>
+      <div className="lv-selection-anchor">
+        <button disabled={busy || !selectedTags.length} onClick={() => toggle("untag")} aria-expanded={open === "untag"} title="Quitar etiquetas a lo seleccionado"><Tag size={15} /> Quitar etiquetas</button>
+        {open === "untag" && <div className="lv-selection-menu untag">
+          <small>Etiquetas de lo seleccionado</small>
+          <div>{selectedTags.map((tag) => <div key={tag.id} className="lv-untag-row">
+            <span>{tag.name} <em>{tag.count}</em></span>
+            <button onClick={() => pick(() => onRemoveTags(selectedTags.filter((other) => other.id !== tag.id).map((other) => other.id)))} title="Quitar todas las demás etiquetas">Dejar solo esta</button>
+            <button className="x" onClick={() => pick(() => onRemoveTags([tag.id]))} aria-label={`Quitar ${tag.name}`} title="Quitar esta etiqueta"><X size={13} /></button>
+          </div>)}</div>
+          {selectedTags.length > 1 && <button className="danger all" onClick={() => pick(() => onRemoveTags(selectedTags.map((tag) => tag.id)))}>Quitar todas</button>}
         </div>}
       </div>
       <div className="lv-selection-anchor">

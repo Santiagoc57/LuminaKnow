@@ -1455,7 +1455,6 @@ export function MosaicCard({ video, onOpen, selected = false, selecting = false,
       event.preventDefault(); event.stopPropagation(); event.currentTarget.classList.remove("drop-target");
       void replaceCover(video.id, file).then(() => onCoverChanged?.()).catch(() => undefined);
     }}>
-    {selected && <span className="lv-tile-selected-bar" aria-hidden>Seleccionada<i><Check size={11} strokeWidth={3} /></i></span>}
     {video.sourceType === "note" && quoteFromNote(video.note?.content || "") ? <span className="lv-tile-quote-card"><b aria-hidden>“</b>{(() => { const quote = quoteFromNote(video.note?.content || "")!; return <>{quote.text.length > 280 ? `${quote.text.slice(0, 277)}…` : quote.text}<b aria-hidden>”</b>{quote.author && <small>{quote.author}</small>}</>; })()}</span>
       : video.sourceType === "palette" ? <span className="lv-tile-palette">{(video.visual?.colors ?? []).map((swatch) => <i key={swatch.hex} style={{ background: swatch.hex, flexGrow: Math.max(swatch.share, 0.08) }}><b>{swatch.hex.toUpperCase()}</b></i>)}</span>
       : artwork ? <span className="lv-tile-art"><img src={tileImage} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => { if (tileImage !== artwork) setUseOriginal(true); else setArtFailed(true); }} /><TileKind video={video} />

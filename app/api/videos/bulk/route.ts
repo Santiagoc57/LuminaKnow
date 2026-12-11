@@ -38,7 +38,8 @@ export async function POST(request: Request) {
     if (["add_tags", "remove_tags"].includes(body.action)) {
       const tagIds = [...new Set(body.tagIds ?? [])];
       if (!tagIds.length) throw new Error("Elige al menos una etiqueta.");
-      const tagCount = (db.prepare(`SELECT COUNT(*) AS count FROM tags WHERE active = 1 AND catalog_key IS NOT NULL AND id IN (${tagIds.map(() => "?").join(",")})`).get(...tagIds) as { count: number }).count;
+      // Para añadir, solo etiquetas del catálogo; para quitar, cualquiera que tenga la tarjeta (también las libres).
+      const tagCount = (db.prepare(`SELECT COUNT(*) AS count FROM tags WHERE ${body.action === "add_tags" ? "active = 1 AND catalog_key IS NOT NULL AND " : ""}id IN (${tagIds.map(() => "?").join(",")})`).get(...tagIds) as { count: number }).count;
       if (tagCount !== tagIds.length) throw new Error("Una de las etiquetas ya no existe.");
     }
 
