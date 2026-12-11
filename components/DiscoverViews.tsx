@@ -452,7 +452,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
         </div>
       </div>}
       <LooseClips highlights={highlights} texts={[...transcript.map((chunk) => chunk.text), video.description]} />
-      <section className="lv-tldw">
+      {!isShort && <section className="lv-tldw">
         {isShort && video.summary ? <details className="lv-tldw-fold">
           <summary>Ver el detalle <ChevronDown size={14} /></summary>
           {(video.summary?.sections ?? []).map((section, index) => <div key={index} className="lv-tldw-section">
@@ -472,7 +472,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
           <summary>Transcripción completa<button type="button" className="lv-transcript-download" title="Descargar la transcripción (.txt)" aria-label="Descargar la transcripción" onClick={(event) => { event.preventDefault(); event.stopPropagation(); downloadTranscript(video, transcript); }}><ArrowDown size={13} /></button></summary>
           <div className="lv-transcript">{transcript.map((chunk) => <p key={chunk.id}>{at(chunk.startSeconds)} {chunk.text}</p>)}</div>
         </details>}
-      </section>
+      </section>}
     </div>;
   }
   if (video.sourceType === "youtube") {
@@ -1457,7 +1457,7 @@ export function MosaicCard({ video, onOpen, selected = false, selecting = false,
     }}>
     {video.sourceType === "note" && quoteFromNote(video.note?.content || "") ? <span className="lv-tile-quote-card"><b aria-hidden>“</b>{(() => { const quote = quoteFromNote(video.note?.content || "")!; return <>{quote.text.length > 280 ? `${quote.text.slice(0, 277)}…` : quote.text}<b aria-hidden>”</b>{quote.author && <small>{quote.author}</small>}</>; })()}</span>
       : video.sourceType === "palette" ? <span className="lv-tile-palette">{(video.visual?.colors ?? []).map((swatch) => <i key={swatch.hex} style={{ background: swatch.hex, flexGrow: Math.max(swatch.share, 0.08) }}><b>{swatch.hex.toUpperCase()}</b></i>)}</span>
-      : artwork ? <span className="lv-tile-art"><img src={tileImage} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => { if (tileImage !== artwork) setUseOriginal(true); else setArtFailed(true); }} /><TileKind video={video} />
+      : artwork ? <span className="lv-tile-art"><img src={tileImage} alt="" decoding="async" referrerPolicy="no-referrer" onError={() => { if (tileImage !== artwork) setUseOriginal(true); else setArtFailed(true); }} /><TileKind video={video} />
       {gallery.length > 0 && <>
         <span className="lv-tile-count">{slide + 1}/{gallery.length}</span>
         <span className="lv-tile-dots-row" aria-hidden>{gallery.map((_, index) => <i key={index} className={index === slide ? "on" : ""} />)}</span>
@@ -1519,6 +1519,11 @@ function dragOut(event: React.DragEvent, video: AppVideo) {
 }
 
 // Icono pequeño que dice qué es cada tarjeta (video, web, imagen, PDF…).
+// Logo de YouTube (rectángulo rojo con ▶), como en mymind.
+function YouTubeIcon({ size = 13 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden><path fill="#FF0000" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8z" /><path fill="#fff" d="M9.6 15.6 15.8 12 9.6 8.4z" /></svg>;
+}
+
 // Logo de TikTok (trazo de Simple Icons, dominio público): lucide no lo trae.
 export function TikTokIcon({ size = 12 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" /></svg>;
@@ -1532,7 +1537,7 @@ function TileKind({ video }: { video: AppVideo }) {
     : host.includes("github.com") ? <Github size={11} />
     : video.sourceType === "x" ? <b>𝕏</b>
     : video.sourceType === "reddit" ? <b>r/</b>
-    : video.sourceType === "youtube" ? <Play size={10} fill="currentColor" />
+    : video.sourceType === "youtube" ? <YouTubeIcon size={13} />
     : (() => { const Icon = TYPE_CHIPS[video.sourceType]?.Icon || Globe; return <Icon size={11} />; })();
   return <i className={`lv-tile-kind kind-${video.sourceType}`} title={label} aria-label={label}>{content}</i>;
 }

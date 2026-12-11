@@ -7,6 +7,7 @@ import { apiError } from "@/lib/http";
 import { syncVideoMemberships } from "@/lib/knowledge";
 import { makeId } from "@/lib/utils";
 import { scheduleJob } from "@/lib/worker";
+import { ensureFreeTag } from "@/lib/free-tags";
 import type { SourceType } from "@/lib/types";
 
 const schema = z.object({
@@ -16,6 +17,8 @@ const schema = z.object({
   collectionId: z.string().optional(),
   fromCollectionId: z.string().optional(),
   tagIds: z.array(z.string()).optional(),
+  // Etiquetas tuyas por nombre (se crean si no existen), p. ej. «Referentes».
+  tagNames: z.array(z.string().min(1).max(60)).max(10).optional(),
 });
 
 export async function POST(request: Request) {
@@ -35,11 +38,12 @@ export async function POST(request: Request) {
       if (!body.collectionId || !db.prepare("SELECT 1 FROM collections WHERE id = ?").get(body.collectionId)) throw new Error("Elige una carpeta válida.");
       if (body.action === "move_collection" && body.fromCollectionId && !db.prepare("SELECT 1 FROM collections WHERE id = ?").get(body.fromCollectionId)) throw new Error("La carpeta de origen ya no existe.");
     }
+    if (body.action === "add_tags" && body.tagNames?.length) body.tagIds = [...(body.tagIds ?? []), ...body.tagNames.map((name) => ensureFreeTag(name).id)];
     if (["add_tags", "remove_tags"].includes(body.action)) {
       const tagIds = [...new Set(body.tagIds ?? [])];
       if (!tagIds.length) throw new Error("Elige al menos una etiqueta.");
       // Para añadir, solo etiquetas del catálogo; para quitar, cualquiera que tenga la tarjeta (también las libres).
-      const tagCount = (db.prepare(`SELECT COUNT(*) AS count FROM tags WHERE ${body.action === "add_tags" ? "active = 1 AND catalog_key IS NOT NULL AND " : ""}id IN (${tagIds.map(() => "?").join(",")})`).get(...tagIds) as { count: number }).count;
+      const tagCount = (db.prepare(`SELECT COUNT(*) AS count FROM tags WHERE ${body.action === "add_tags" ? "active = 1 AND (catalog_key IS NOT NULL OR level = 'free') AND " : ""}id IN (${tagIds.map(() => "?").join(",")})`).get(...tagIds) as { count: number }).count;
       if (tagCount !== tagIds.length) throw new Error("Una de las etiquetas ya no existe.");
     }
 

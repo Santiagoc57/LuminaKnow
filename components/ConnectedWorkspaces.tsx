@@ -943,6 +943,17 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
     return () => window.clearTimeout(timer);
   }, [upload]);
 
+  // Escape (sin nada abierto ni seleccionado) sale del espacio y vuelve a todo.
+  useEffect(() => {
+    if (!activeSpace || !onClearSpace) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || selectedIds.length) return;
+      if (document.querySelector(".lv-modal, .modal-backdrop, .rail-popover, .lv-folder-menu, .lv-selection-menu")) return;
+      onClearSpace();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeSpace, onClearSpace, selectedIds.length]);
   // ⌘A (fuera de un campo de texto) selecciona todas las tarjetas que se ven, no el texto de la página.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -1152,7 +1163,9 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
     </div>}
     {selectedIds.length > 0 && mode === "overview" && <SelectionBar count={selectedIds.length} tags={tags} spaces={spaces}
       selectedTags={(() => { const counts = new Map<string, { id: string; name: string; count: number }>(); for (const video of videos) if (selection.has(video.id)) for (const tag of video.tags) { const entry = counts.get(tag.id) ?? { id: tag.id, name: tag.name, count: 0 }; entry.count += 1; counts.set(tag.id, entry); } return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)); })()}
-      onRemoveTags={(tagIds) => { if (tagIds.length) void bulkAction("remove_tags", { tagIds }); }} collections={collections} busy={bulkBusy} error={bulkError}
+      onRemoveTags={(tagIds) => { if (tagIds.length) void bulkAction("remove_tags", { tagIds }); }}
+      freeTags={(() => { const seen = new Map<string, { id: string; name: string }>(); for (const video of videos) for (const tag of video.tags) if (!tags.some((known) => known.id === tag.id)) seen.set(tag.id, { id: tag.id, name: tag.name }); return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name)); })()}
+      onTagName={(name) => void bulkAction("add_tags", { tagNames: [name] })} collections={collections} busy={bulkBusy} error={bulkError}
       onTag={(tagId) => void bulkAction("add_tags", { tagIds: [tagId] })}
       onSpace={(spaceId) => void bulkAction("add_space", { spaceId })}
       onCollection={(collectionId) => void bulkAction("add_collection", { collectionId })}
@@ -1404,9 +1417,10 @@ export function GraphWorkspace({ onOpenVideo, focusVideoId, collections = [], ta
 }
 
 // Barra de selección como la de mymind: arriba, discreta y con lo esencial. Lo demás, en «Más».
-function SelectionBar({ count, tags, selectedTags, onRemoveTags, spaces, collections, busy, error, onTag, onSpace, onCollection, onNewSpace, onArchive, onDelete, onAi, onProcess, onRelate, onCancel }: {
+function SelectionBar({ count, tags, selectedTags, onRemoveTags, freeTags, onTagName, spaces, collections, busy, error, onTag, onSpace, onCollection, onNewSpace, onArchive, onDelete, onAi, onProcess, onRelate, onCancel }: {
   count: number; tags: LibraryTag[]; spaces: SmartSpace[];
-  selectedTags: Array<{ id: string; name: string; count: number }>; onRemoveTags: (ids: string[]) => void; collections: Collection[]; busy: boolean; error: string;
+  selectedTags: Array<{ id: string; name: string; count: number }>; onRemoveTags: (ids: string[]) => void;
+  freeTags: Array<{ id: string; name: string }>; onTagName: (name: string) => void; collections: Collection[]; busy: boolean; error: string;
   onTag: (id: string) => void; onSpace: (id: string) => void; onCollection: (id: string) => void; onNewSpace: () => void;
   onArchive: () => void; onDelete: () => void; onAi: () => void; onProcess: () => void; onRelate?: () => void; onCancel: () => void;
 }) {
@@ -1420,17 +1434,20 @@ function SelectionBar({ count, tags, selectedTags, onRemoveTags, spaces, collect
   const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
   const toggle = (menu: "tags" | "untag" | "space" | "more") => { setFilter(""); setOpen((current) => current === menu ? null : menu); };
   const pick = (action: () => void) => { setOpen(null); action(); };
-  const shownTags = tags.filter((tag) => !filter || fold(tag.name).includes(fold(filter))).slice(0, 40);
+  // Catálogo + tus etiquetas libres; si escribes una que no existe, se ofrece crearla.
+  const allTags = [...tags.map((tag) => ({ id: tag.id, name: tag.name, color: tag.color })), ...freeTags.filter((free) => !tags.some((tag) => fold(tag.name) === fold(free.name))).map((free) => ({ id: free.id, name: free.name, color: "#c9c2b8" }))];
+  const shownTags = allTags.filter((tag) => !filter || fold(tag.name).includes(fold(filter))).slice(0, 40);
+  const canCreate = filter.trim().length > 1 && !allTags.some((tag) => fold(tag.name) === fold(filter.trim()));
   const shownSpaces = spaces.filter((space) => !filter || fold(space.name).includes(fold(filter)));
   const shownCollections = collections.filter((collection) => !spaces.some((space) => space.id === collection.id || fold(space.name) === fold(collection.name)) && (!filter || fold(collection.name).includes(fold(filter))));
   return <div className="lv-selection-bar" role="toolbar" aria-label="Acciones con la selección">
-    <span className="lv-selection-count">Tienes <b>{count} {count === 1 ? "tarjeta seleccionada" : "tarjetas seleccionadas"}</b>.</span>
+    <span className="lv-selection-count" title={`${count} ${count === 1 ? "tarjeta seleccionada" : "tarjetas seleccionadas"}`}><b>{count}</b></span>
     <div className="lv-selection-actions">
       <div className="lv-selection-anchor">
         <button disabled={busy} onClick={() => toggle("tags")} aria-expanded={open === "tags"}><Hash size={15} /> Añadir etiquetas</button>
         {open === "tags" && <div className="lv-selection-menu">
-          <input autoFocus placeholder="Buscar etiqueta…" value={filter} onChange={(event) => setFilter(event.target.value)} />
-          <div>{shownTags.map((tag) => <button key={tag.id} onClick={() => pick(() => onTag(tag.id))}><i style={{ background: tag.color }} />{tag.name}</button>)}{!shownTags.length && <small>Sin resultados</small>}</div>
+          <input autoFocus placeholder="Buscar o crear etiqueta…" value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key !== "Enter") return; event.preventDefault(); if (shownTags[0] && fold(shownTags[0].name) === fold(filter.trim())) pick(() => onTag(shownTags[0].id)); else if (canCreate) pick(() => onTagName(filter.trim())); else if (shownTags[0]) pick(() => onTag(shownTags[0].id)); }} />
+                    <div>{canCreate && <button className="new" onClick={() => pick(() => onTagName(filter.trim()))}><Plus size={13} /> Crear «{filter.trim()}»</button>}{shownTags.map((tag) => <button key={tag.id} onClick={() => pick(() => onTag(tag.id))}><i style={{ background: tag.color }} />{tag.name}</button>)}{!shownTags.length && !canCreate && <small>Sin resultados</small>}</div>
         </div>}
       </div>
       <div className="lv-selection-anchor">
@@ -1457,13 +1474,13 @@ function SelectionBar({ count, tags, selectedTags, onRemoveTags, spaces, collect
         </div>}
       </div>
       {onRelate && <button className="relate" disabled={busy} onClick={onRelate} title="Abre el chat y le pide a la IA que explique qué conecta lo que elegiste"><Sparkles size={15} /> Relacionar con IA</button>}
-      <button className="danger" disabled={busy} onClick={onArchive} title="Se pueden restaurar desde Archivadas"><span className="lv-selection-trash"><Trash2 size={12} /></span> Archivar tarjetas</button>
+      <button className="danger" disabled={busy} onClick={onDelete} title="Eliminar definitivamente (te pide confirmación)"><span className="lv-selection-trash"><Trash2 size={12} /></span> Eliminar</button>
       <div className="lv-selection-anchor">
         <button disabled={busy} onClick={() => toggle("more")} aria-expanded={open === "more"} aria-label="Más acciones"><MoreHorizontal size={16} /></button>
         {open === "more" && <div className="lv-selection-menu compact"><div>
           <button onClick={() => pick(onAi)}><WandSparkles size={14} /> Etiquetar con IA</button>
           <button onClick={() => pick(onProcess)}><RefreshCw size={14} /> Volver a analizar</button>
-          <button className="danger" onClick={() => pick(onDelete)}><Trash2 size={14} /> Eliminar definitivamente</button>
+          <button onClick={() => pick(onArchive)}><Archive size={14} /> Archivar (se puede restaurar)</button>
         </div></div>}
       </div>
     </div>

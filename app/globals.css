@@ -3247,3 +3247,16 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-selection-menu.untag { width: 320px; }
 .lv-untag-row { width: 100%; min-width: 0; box-sizing: border-box; }
 .lv-selection-bar .lv-untag-row button { flex: none; min-height: 0; }
+
+/* Recuadro de arrastre con el mismo aspecto que la barra de selección (oscuro, abajo). */
+.lv-drag-dock { background: rgba(36,35,31,.96); border: 0; color: #f4efe7; border-radius: 16px; box-shadow: 0 18px 44px rgba(20,16,10,.28); backdrop-filter: blur(12px); }
+.lv-drag-dock small { color: #a59e93; }
+.lv-drag-dock button { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); color: #f4efe7; }
+.lv-drag-dock button.new { color: #ffb08f; border-color: rgba(255,176,143,.45); }
+.lv-drag-dock button.over { background: rgba(231,94,58,.25); border-color: var(--accent); }
+/* Seleccionada: aro fino separado de la tarjeta (se ve limpio con esquinas redondeadas). */
+.lv-tile.selected .lv-tile-art, .lv-tile.selected .lv-tile-quote, .lv-tile.selected .lv-tile-title, .lv-tile.selected .lv-tile-quote-card, .lv-tile.selected .lv-tile-palette { box-shadow: none; outline: 2px solid var(--accent); outline-offset: 2px; }
+.lv-mosaic { padding: 5px 4px 0; }
+/* Contador de la selección: solo el número, en una bolita. */
+.lv-selection-bar .lv-selection-count b { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 13px; }
+.lv-tile-kind.kind-youtube { background: #fff !important; }
