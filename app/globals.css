@@ -3260,3 +3260,107 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 /* Contador de la selección: solo el número, en una bolita. */
 .lv-selection-bar .lv-selection-count b { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 13px; }
 .lv-tile-kind.kind-youtube { background: #fff !important; }
+
+/* Atajos en el menú de la tarjeta y tarjeta elegida con las flechas. */
+.lv-tile-menu kbd { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 5px; background: #f1efea; color: #8d887f; font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.lv-tile-menu kbd + svg { margin-left: 4px !important; }
+.lv-mosaic .lv-tile.kb-focus .lv-tile-art, .lv-mosaic .lv-tile.kb-focus .lv-tile-quote, .lv-mosaic .lv-tile.kb-focus .lv-tile-title, .lv-mosaic .lv-tile.kb-focus .lv-tile-quote-card, .lv-mosaic .lv-tile.kb-focus .lv-tile-palette { outline: 2px dashed var(--accent); outline-offset: 2px; }
+
+/* «Buscar más para #etiqueta» y «Ordenar bandeja». */
+.lv-tagmore-bar { display: flex; justify-content: flex-start; margin: 2px 4px 10px; }
+.lv-tagmore-bar button, .lv-folder-chips .lv-organize-chip { height: 32px; padding: 0 13px; display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; border: 1px dashed rgba(231,94,58,.5); background: #fff7f3; color: var(--accent-dark, #c2482a); font-size: 12.8px; font-weight: 600; cursor: pointer; }
+.lv-tagmore-bar button:hover, .lv-folder-chips .lv-organize-chip:hover { background: #ffeee6; border-style: solid; }
+.lv-folder-chips .lv-organize-chip small { padding: 1px 6px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 700; }
+.lv-tagmore-backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: rgba(24,20,14,.32); backdrop-filter: blur(3px); animation: lv-fade .12s ease-out; }
+.lv-tagmore { width: min(560px, 100%); max-height: min(720px, calc(100vh - 48px)); display: flex; flex-direction: column; border-radius: 18px; background: #fff; box-shadow: 0 30px 80px rgba(24,20,14,.3); overflow: hidden; }
+.lv-tagmore > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 12px; border-bottom: 1px solid var(--soft-line); }
+.lv-tagmore > header h2 { margin: 0; font-size: 18px; font-weight: 650; }
+.lv-tagmore > header h2 span { color: var(--accent); }
+.lv-tagmore > header small { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+.lv-tagmore > header > button { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: #f4f2ee; color: #6f6a62; cursor: pointer; }
+.lv-tagmore-list { min-height: 0; flex: 1; overflow-y: auto; padding: 8px 10px; display: grid; gap: 2px; align-content: start; }
+.lv-tagmore-list button { width: 100%; min-height: 52px; padding: 6px 8px; display: flex; align-items: center; gap: 11px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.lv-tagmore-list button:hover { background: #f6f4f0; }
+.lv-tagmore-list button:not(.on) { opacity: .55; }
+.lv-tagmore-check { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 5px; border: 1.5px solid #c9c4bb; color: #fff; }
+.lv-tagmore-list button.on .lv-tagmore-check { background: var(--accent); border-color: var(--accent); }
+.lv-tagmore-thumb { width: 52px; height: 40px; flex: none; border-radius: 7px; overflow: hidden; background: #efece6; }
+.lv-tagmore-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lv-tagmore-title { min-width: 0; flex: 1; font-size: 13.4px; font-weight: 550; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lv-tagmore-title small { display: block; margin-top: 2px; color: var(--muted); font-size: 11.8px; font-weight: 450; }
+.lv-tagmore-empty { margin: 28px 12px; color: var(--muted); font-size: 13.5px; text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.lv-tagmore > footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--soft-line); }
+.lv-tagmore > footer small { margin-right: auto; color: var(--muted); font-size: 12px; }
+.lv-tagmore > footer small.error { color: #ba4c37; }
+.lv-tagmore > footer button { height: 36px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.lv-tagmore > footer button.primary { border: 0; background: var(--accent); color: #fff; }
+.lv-tagmore > footer button:disabled { opacity: .5; cursor: default; }
+.lv-organize-group { display: grid; gap: 2px; margin-bottom: 8px; }
+.lv-organize-group h3 { margin: 6px 8px 2px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6f6a62; }
+.lv-organize-group h3 i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid; }
+.lv-organize-group h3 small { color: #a09b93; font-weight: 600; }
+.lv-drag-dock-tags button { height: 32px !important; font-size: 12.5px !important; }
+.lv-drag-dock-tags button svg { opacity: .7; }
+:root[data-theme="dark"] .lv-tagmore { background: #1f1e1b; color: #eee; }
+:root[data-theme="dark"] .lv-tagmore-list button:hover { background: #2a2825; }
+:root[data-theme="dark"] .lv-tagmore > header > button, :root[data-theme="dark"] .lv-tagmore > footer button:not(.primary) { background: #2a2825; border-color: #3a3732; color: #ddd; }
+:root[data-theme="dark"] .lv-tagmore-bar button, :root[data-theme="dark"] .lv-folder-chips .lv-organize-chip { background: rgba(231,94,58,.12); }
+:root[data-theme="dark"] .lv-tile-menu kbd { background: #2c2a26; color: #a59e93; }
+.lv-retitle.lv-propose-title { font-weight: 600; color: var(--accent, #e75e3a); }
+.lv-retitle.lv-propose-title:hover { text-decoration: underline; }
+
+/* TikTok: el video ocupa todo el alto disponible (el resto del espacio blanco). */
+.lv-audio:has(.lv-tiktok-wrap) { padding-top: 24px; padding-bottom: 24px; }
+.lv-tiktok-wrap .lv-tiktok { width: auto; height: min(calc(100dvh - 120px), 1040px); max-width: calc(100% - 56px); max-height: none; }
+@media (max-width: 700px) { .lv-tiktok-wrap .lv-tiktok { height: auto; width: min(340px, calc(100% - 56px)); } }
+/* YouTube: abrir en YouTube y copiar enlace arriba del video. */
+.lv-video-tools { display: flex; justify-content: flex-end; gap: 8px; margin: -24px 0 10px; }
+.lv-video-tools a, .lv-video-tools button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); display: grid; place-items: center; cursor: pointer; transition: transform .12s, background .12s; }
+.lv-video-tools a:hover, .lv-video-tools button:hover { background: #f4f1ec; transform: translateY(-1px); }
+:root[data-theme="dark"] .lv-video-tools a, :root[data-theme="dark"] .lv-video-tools button, :root[data-theme="dark"] .lv-tiktok-rail button { background: #22211e; border-color: #34312c; color: #eee; }
+
+/* Abrir el original y copiar enlace junto a la fuente (tuit: en columna; Reddit y YouTube: lado a lado). */
+.lv-source-links { display: flex; gap: 8px; }
+.lv-source-links.column { flex-direction: column; padding-top: 4px; }
+.lv-source-links a, .lv-source-links button { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); display: grid; place-items: center; cursor: pointer; text-decoration: none; transition: transform .12s, background .12s; }
+.lv-source-links a:hover, .lv-source-links button:hover { background: #f4f1ec; transform: translateY(-1px); }
+.lv-source-links .site-snoo { width: 18px; height: 18px; }
+.lv-x-mark { font-size: 16px; font-weight: 700; line-height: 1; color: #111; }
+.lv-tweet-row { width: min(600px, 100%); display: flex; align-items: flex-start; justify-content: center; gap: 12px; }
+.lv-tweet-row .lv-tweets { flex: 1; min-width: 0; }
+.lv-reddit-head p .lv-source-links { margin-left: auto; }
+.lv-reddit-head p .lv-source-links a, .lv-reddit-head p .lv-source-links button, .lv-site-links .lv-source-links a, .lv-site-links .lv-source-links button { width: 32px; height: 32px; }
+.lv-site.lv-site-links { display: flex; align-items: center; gap: 12px; }
+.lv-site.lv-site-links > span { flex: 1; min-width: 0; }
+:root[data-theme="dark"] .lv-source-links a, :root[data-theme="dark"] .lv-source-links button { background: #22211e; border-color: #34312c; color: #eee; }
+:root[data-theme="dark"] .lv-x-mark { color: #eee; }
+
+/* Producto / Receta / Tutorial: jerarquía clara. Sección = etiqueta pequeña; contenido = un solo tamaño. */
+.lv-template { gap: 14px; }
+.lv-template > div { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--soft-line); }
+.lv-template h5 { margin: 0; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8d887f; }
+.lv-template ul, .lv-template ol { gap: 6px; font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+.lv-template li::marker { color: #b9b3aa; }
+.lv-template-items li { gap: 2px; padding: 4px 0 8px; }
+.lv-template-items b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.lv-template-items span { font-size: 13px; line-height: 1.5; color: #6f6a62; }
+:root[data-theme="dark"] .lv-template h5 { color: #9b958b; }
+:root[data-theme="dark"] .lv-template-items span { color: #aaa398; }
+
+/* Nuevo espacio: el nombre arriba (es el título), etiquetas sugeridas y botones siempre dentro del recuadro. */
+.lv-space-modal .lv-space-actions { position: static; top: auto; right: auto; width: 100%; justify-content: center; gap: 8px; margin-top: 4px; }
+.lv-space-modal .lv-space-name-top { border: 0; border-bottom: 2px solid var(--soft-line); border-radius: 0; padding: 6px 4px 8px; text-align: center; font: 600 22px "Manrope", sans-serif; letter-spacing: -.03em; outline: 0; background: transparent; }
+.lv-space-modal .lv-space-name-top:focus { border-bottom-color: var(--accent); }
+.lv-space-suggest { width: 100%; display: grid; gap: 6px; }
+.lv-space-suggest small { color: #8d887f; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.lv-space-suggest > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.lv-space-suggest button { height: 26px; padding: 0 10px 0 7px; display: inline-flex; align-items: center; gap: 3px; border: 1px dashed rgba(231,94,58,.45); border-radius: 99px; background: #fff7f3; color: var(--accent-dark, #c2482a); font-size: 12px; font-weight: 600; cursor: pointer; }
+.lv-space-suggest button:hover { background: #ffeee6; border-style: solid; }
+:root[data-theme="dark"] .lv-space-suggest button { background: rgba(231,94,58,.12); }
+
+/* Recuadro de arrastre compacto: ancho justo, etiqueta de grupo a la izquierda, botones pequeños. */
+.lv-drag-dock { width: max-content; max-width: min(720px, calc(100vw - 120px)); padding: 9px 10px; grid-template-columns: auto 1fr; align-items: start; gap: 6px 10px; border-radius: 14px; }
+.lv-drag-dock small { padding-top: 7px; font-size: 10px; letter-spacing: .08em; text-align: right; }
+.lv-drag-dock > div { gap: 5px; }
+.lv-drag-dock button, .lv-drag-dock-tags button { height: 28px !important; padding: 0 10px !important; gap: 6px; font-size: 12px !important; font-weight: 600; }
+.lv-drag-dock button i { width: 9px; height: 9px; }

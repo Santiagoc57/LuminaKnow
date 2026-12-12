@@ -20,7 +20,8 @@ export function spaceSources(spaceId: string): { name: string; videos: AppVideo[
   if (!space) throw new Error("Espacio no encontrado.");
   const catalog = listCatalogTags();
   const manual = new Set(space.itemIds);
-  const videos = listVideos("").filter((video) => manual.has(video.id) || spaceQueryMatches(space.query, video, catalog));
+  const excluded = new Set(space.excludedIds ?? []);
+  const videos = listVideos("").filter((video) => manual.has(video.id) || (!excluded.has(video.id) && spaceQueryMatches(space.query, video, catalog)));
   return { name: space.name, videos };
 }
 

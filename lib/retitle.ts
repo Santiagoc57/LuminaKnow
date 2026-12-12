@@ -5,7 +5,7 @@ import { prefersAIHeadline } from "./headline";
 // Mejora los títulos de lo ya guardado (tweets, capturas, webs con título de relleno): la IA escribe un titular
 // a partir del resumen. Se guarda el título anterior en el resumen, por si se quiere volver atrás.
 
-const INSTRUCTION = "Escribe un título en español de 4 a 12 palabras (máximo 80 caracteres) que diga de qué trata esta fuente, como un buen titular: quién hace qué o cuál es el tema. No copies la primera frase, no pongas el nombre de la cuenta como título, sin comillas ni punto final. Responde solo con el título.";
+const INSTRUCTION = "Escribe un título en español de 4 a 12 palabras (máximo 80 caracteres) para esta fuente guardada. Piensa primero: ¿para qué guardaría alguien esto, qué aprende o qué logra con ello? El título debe decir ESO, el propósito o lo que enseña, no describir la imagen, la miniatura ni el formato del post. Ejemplo: un tweet que comparte el flujo para hacer animaciones estilo Vox con Claude se titula «Cómo crear animaciones estilo Vox con IA», no «Un rótulo tipográfico muestra el título The Sinking». Si es una noticia u opinión, di quién dice o hace qué y sobre qué. No copies la primera frase, no pongas el nombre de la cuenta como título, sin comillas ni punto final. Responde solo con el título.";
 
 async function headlineFor(input: { title: string; author: string; text: string }) {
   const prompt = `Autor o sitio: ${input.author || "desconocido"}\nTítulo actual: ${input.title}\n\nContenido y resumen:\n${input.text.slice(0, 4_000)}`;
@@ -17,6 +17,30 @@ async function headlineFor(input: { title: string; author: string; text: string 
   }
   const response = await getGemini()!.models.generateContent({ model: GEMINI_TEXT_MODEL, contents: prompt, config: { systemInstruction: INSTRUCTION } });
   return response.text || "";
+}
+
+// Propone un título para algo ya guardado, sin guardarlo (botón «Proponer título» de la extensión).
+export async function proposeTitleFor(id: string) {
+  if (getAIProvider() === "none") throw new Error("Configura la IA para proponer títulos.");
+  const db = getDb();
+  const row = db.prepare("SELECT title, channel, description, summary_json AS summaryJson FROM videos WHERE id = ?").get(id) as { title: string; channel: string; description: string; summaryJson: string } | undefined;
+  if (!row) throw new Error("Fuente no encontrada.");
+  const summary = JSON.parse(row.summaryJson || "{}");
+  const items = (db.prepare("SELECT text FROM source_items WHERE video_id = ? ORDER BY ordinal LIMIT 6").all(id) as Array<{ text: string }>).map((item) => item.text).join("\n\n");
+  const text = [summary.gist, summary.cardSummary, items || row.description].filter(Boolean).join("\n\n");
+  return cleanHeadline(await headlineFor({ title: row.title, author: row.channel, text: `${text}\n\n(Propón un título distinto a: «${row.title}»)` }));
+}
+
+// Propone un título para algo que aún no se guardó, a partir del texto de la página.
+export async function proposeTitleFromText(input: { title: string; author: string; text: string }) {
+  if (getAIProvider() === "none") throw new Error("Configura la IA para proponer títulos.");
+  return cleanHeadline(await headlineFor({ ...input, text: `${input.text}\n\n(Propón un título distinto a: «${input.title}»)` }));
+}
+
+function cleanHeadline(value: string) {
+  const headline = value.trim().split("\n")[0].replace(/^["«“]|["»”.]+$/g, "").trim().slice(0, 90);
+  if (!headline || headline.length < 8) throw new Error("La IA no propuso un título útil. Prueba otra vez.");
+  return headline;
 }
 
 // Un título nuevo para una sola fuente (botón «Otro título» del panel), aunque ya tuviera uno de la IA.

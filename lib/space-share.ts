@@ -47,7 +47,8 @@ export function sharedSpace(token: string) {
   if (!space) return null;
   const catalog = listCatalogTags();
   const manual = new Set(space.itemIds);
-  const items: SharedItem[] = listVideos("").filter((video) => manual.has(video.id) || (space.query && spaceQueryMatches(space.query, video, catalog))).map((video) => ({
+  const excluded = new Set(space.excludedIds ?? []);
+  const items: SharedItem[] = listVideos("").filter((video) => manual.has(video.id) || (space.query && !excluded.has(video.id) && spaceQueryMatches(space.query, video, catalog))).map((video) => ({
     id: video.id,
     title: video.title,
     type: video.sourceType,

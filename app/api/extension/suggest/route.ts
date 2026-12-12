@@ -8,6 +8,7 @@ import { parseLibraryQuery } from "@/lib/library-query";
 import { listSmartSpaces } from "@/lib/spaces";
 import { parseSourceUrl } from "@/lib/utils";
 import { relatedSources } from "@/lib/related";
+import { extractXPost } from "@/lib/x-post";
 
 export const runtime = "nodejs";
 
@@ -76,7 +77,11 @@ export async function POST(request: Request) {
     const existingRow = parsed ? db.prepare("SELECT id, COALESCE(NULLIF(custom_title, ''), title) AS title, summary_json AS summaryJson FROM videos WHERE source_type = ? AND youtube_id = ?").get(parsed.sourceType, parsed.sourceId) as { id: string; title: string; summaryJson: string } | undefined : undefined;
     const existingTags = existingRow ? db.prepare("SELECT t.name, t.level, COALESCE(t.catalog_key, '') AS key, t.color FROM video_tags vt JOIN tags t ON t.id = vt.tag_id WHERE vt.video_id = ? ORDER BY CASE t.level WHEN 'primary' THEN 0 WHEN 'secondary' THEN 1 ELSE 2 END").all(existingRow.id) as Array<{ name: string; level: string; key: string; color: string }> : [];
     const summary = existingRow ? JSON.parse(existingRow.summaryJson || "{}") as { gist?: string } : {};
-    const suggestion = await suggestEarlySourceMetadata({ title: body.title, author: body.author, content: [summary.gist, body.description, body.text].filter(Boolean).join("\n\n"), sourceType: parsed?.sourceType ?? "web" });
+    // Si la extensión no pudo leer el texto del post de X (por ejemplo, porque X lo muestra traducido),
+    // se pide el texto público: así el título y las etiquetas salen del post y no de la miniatura del video.
+    let pageText = body.text;
+    if (parsed?.sourceType === "x" && !body.text.trim() && !summary.gist) { try { pageText = (await extractXPost(body.url)).description; } catch { pageText = ""; } }
+    const suggestion = await suggestEarlySourceMetadata({ title: body.title, author: body.author, content: [summary.gist, body.description, pageText].filter(Boolean).join("\n\n"), sourceType: parsed?.sourceType ?? "web" });
     const have = new Set(existingTags.map((tag) => tag.key).filter(Boolean));
     const suggested = suggestion.tagIds.map((key) => byKey.get(key)).filter((tag): tag is NonNullable<typeof tag> => Boolean(tag) && !have.has(tag!.key));
     const space = suggestSpace([...existingTags.map((tag) => tag.name), ...suggested.map((tag) => tag.name)]);

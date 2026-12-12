@@ -44,7 +44,8 @@ export function listSmartSpaces(): SmartSpace[] {
   ensureFolderRules(db);
   const folders = db.prepare("SELECT id, name, color, query, created_at AS createdAt FROM collections ORDER BY sort_order, name").all() as Array<Omit<SmartSpace, "itemIds">>;
   const items = db.prepare("SELECT collection_id AS folderId, video_id AS videoId FROM video_collections").all() as Array<{ folderId: string; videoId: string }>;
-  return folders.map((folder) => ({ ...folder, itemIds: items.filter((item) => item.folderId === folder.id).map((item) => item.videoId) }));
+  const excluded = db.prepare("SELECT collection_id AS folderId, video_id AS videoId FROM collection_exclusions").all() as Array<{ folderId: string; videoId: string }>;
+  return folders.map((folder) => ({ ...folder, itemIds: items.filter((item) => item.folderId === folder.id).map((item) => item.videoId), excludedIds: excluded.filter((item) => item.folderId === folder.id).map((item) => item.videoId) }));
 }
 
 export function createSmartSpace(input: { name: string; color?: string; query?: string; videoId?: string }): SmartSpace {

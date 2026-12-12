@@ -568,6 +568,111 @@ function queryPills(query: string) {
   return { pills, text: rest.join(" ") + (trailingSpace && rest.length ? " " : "") };
 }
 
+// «Buscar más para esta etiqueta»: propone fuentes que tratan de lo mismo que las que ya la tienen.
+// Vienen todas marcadas; desmarcas las que no y se aplica con un clic.
+function TagMorePanel({ tag, videos, onClose, onApplied }: { tag: { id: string; name: string }; videos: AppVideo[]; onClose: () => void; onApplied: () => Promise<void> }) {
+  const [state, setState] = useState<{ loading: boolean; ids: string[]; error: string }>({ loading: true, ids: [], error: "" });
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    readJson<{ suggestions: Array<{ id: string }> }>(`/api/tags/${encodeURIComponent(tag.id)}/suggest`)
+      .then(({ suggestions }) => { if (!alive) return; const ids = suggestions.map((item) => item.id).filter((id) => videos.some((video) => video.id === id)); setState({ loading: false, ids, error: "" }); setChosen(new Set(ids)); })
+      .catch((cause) => { if (alive) setState({ loading: false, ids: [], error: cause instanceof Error ? cause.message : "No se pudo buscar." }); });
+    return () => { alive = false; };
+  }, [tag.id, videos]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  const byId = new Map(videos.map((video) => [video.id, video]));
+  const apply = async () => {
+    if (!chosen.size) return;
+    setBusy(true);
+    try {
+      await readJson("/api/videos/bulk", { method: "POST", body: JSON.stringify({ videoIds: [...chosen], action: "add_tags", tagIds: [tag.id] }) });
+      playSound("done");
+      await onApplied();
+      onClose();
+    } catch (cause) { setState((current) => ({ ...current, error: cause instanceof Error ? cause.message : "No se pudo aplicar." })); }
+    finally { setBusy(false); }
+  };
+  return createPortal(<div className="lv-tagmore-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="lv-tagmore" role="dialog" aria-label={`Más para #${tag.name}`}>
+      <header><div><h2>Más para <span>#{tag.name}</span></h2><small>Cosas sin esta etiqueta que tratan de lo mismo. Desmarca las que no van.</small></div><button onClick={onClose} aria-label="Cerrar"><X size={15} /></button></header>
+      <div className="lv-tagmore-list">
+        {state.loading && <p className="lv-tagmore-empty"><LoaderCircle size={14} className="spin" /> Buscando en tu biblioteca…</p>}
+        {!state.loading && !state.ids.length && <p className="lv-tagmore-empty">{state.error || "No encontré nada más que encaje con esta etiqueta."}</p>}
+        {state.ids.map((id) => { const video = byId.get(id); if (!video) return null; const on = chosen.has(id); const art = sourceArtwork(video);
+          return <button key={id} className={on ? "on" : ""} aria-pressed={on} onClick={() => setChosen((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; })}>
+            <span className="lv-tagmore-check">{on && <Check size={12} />}</span>
+            <span className="lv-tagmore-thumb">{art && <img src={art} alt="" loading="lazy" referrerPolicy="no-referrer" />}</span>
+            <span className="lv-tagmore-title">{video.title}</span>
+          </button>; })}
+      </div>
+      {state.ids.length > 0 && <footer>{state.error && <small className="error">{state.error}</small>}<button className="ghost" onClick={() => setChosen(chosen.size === state.ids.length ? new Set() : new Set(state.ids))}>{chosen.size === state.ids.length ? "Desmarcar todo" : "Marcar todo"}</button><button className="primary" disabled={busy || !chosen.size} onClick={() => void apply()}>{busy ? "Aplicando…" : `Poner #${tag.name} a ${chosen.size}`}</button></footer>}
+    </div>
+  </div>, document.body);
+}
+
+// «Ordenar bandeja»: la IA propone a qué espacio va cada cosa que aún no está en ninguno.
+// Nada se mueve hasta que aceptas; puedes desmarcar lo que no te convenza.
+function OrganizePanel({ inbox, spaces, onClose, onApplied }: { inbox: AppVideo[]; spaces: SmartSpace[]; onClose: () => void; onApplied: () => Promise<void> }) {
+  const [plan, setPlan] = useState<{ loading: boolean; placements: Array<{ videoId: string; spaceId: string; reason: string }>; usedAI: boolean; error: string }>({ loading: true, placements: [], usedAI: false, error: "" });
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [inboxIds] = useState(() => inbox.slice(0, 40).map((video) => video.id));
+  useEffect(() => {
+    let alive = true;
+    readJson<{ placements: Array<{ videoId: string; spaceId: string; reason: string }>; usedAI: boolean }>("/api/organize", { method: "POST", body: JSON.stringify({ videoIds: inboxIds }) })
+      .then((result) => { if (!alive) return; setPlan({ loading: false, placements: result.placements, usedAI: result.usedAI, error: "" }); setChosen(new Set(result.placements.map((item) => item.videoId))); })
+      .catch((cause) => { if (alive) setPlan({ loading: false, placements: [], usedAI: false, error: cause instanceof Error ? cause.message : "No se pudo armar el plan." }); });
+    return () => { alive = false; };
+  }, [inboxIds]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  const byId = new Map(inbox.map((video) => [video.id, video]));
+  const groups = spaces.map((space) => ({ space, items: plan.placements.filter((item) => item.spaceId === space.id) })).filter((group) => group.items.length);
+  const staying = inboxIds.length - plan.placements.length;
+  const apply = async () => {
+    setBusy(true);
+    try {
+      for (const group of groups) {
+        const ids = group.items.map((item) => item.videoId).filter((id) => chosen.has(id));
+        if (ids.length) await readJson("/api/videos/bulk", { method: "POST", body: JSON.stringify({ videoIds: ids, action: "add_space", spaceId: group.space.id }) });
+      }
+      playSound("done");
+      await onApplied();
+      onClose();
+    } catch (cause) { setPlan((current) => ({ ...current, error: cause instanceof Error ? cause.message : "No se pudo aplicar." })); }
+    finally { setBusy(false); }
+  };
+  const toggle = (id: string) => setChosen((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  return createPortal(<div className="lv-tagmore-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="lv-tagmore lv-organize" role="dialog" aria-label="Ordenar bandeja">
+      <header><div><h2>Ordenar bandeja</h2><small>{plan.loading ? `Revisando ${inboxIds.length} ${inboxIds.length === 1 ? "cosa" : "cosas"} sin espacio…` : plan.usedAI ? "Plan de la IA. Desmarca lo que no va; nada se mueve hasta que aceptes." : "Plan por parecido (sin IA). Desmarca lo que no va."}</small></div><button onClick={onClose} aria-label="Cerrar"><X size={15} /></button></header>
+      <div className="lv-tagmore-list">
+        {plan.loading && <p className="lv-tagmore-empty"><LoaderCircle size={14} className="spin" /> Armando el plan…</p>}
+        {!plan.loading && !groups.length && <p className="lv-tagmore-empty">{plan.error || "No encontré un espacio claro para nada de la bandeja. Todo se queda donde está."}</p>}
+        {groups.map((group) => <section key={group.space.id} className="lv-organize-group">
+          <h3><i style={{ borderColor: group.space.color, background: group.space.color }} />{group.space.name}<small>{group.items.length}</small></h3>
+          {group.items.map((item) => { const video = byId.get(item.videoId); if (!video) return null; const on = chosen.has(item.videoId); const art = sourceArtwork(video);
+            return <button key={item.videoId} className={on ? "on" : ""} aria-pressed={on} onClick={() => toggle(item.videoId)}>
+              <span className="lv-tagmore-check">{on && <Check size={12} />}</span>
+              <span className="lv-tagmore-thumb">{art && <img src={art} alt="" loading="lazy" referrerPolicy="no-referrer" />}</span>
+              <span className="lv-tagmore-title">{video.title}{item.reason && <small>{item.reason}</small>}</span>
+            </button>; })}
+        </section>)}
+      </div>
+      {!plan.loading && groups.length > 0 && <footer>{plan.error ? <small className="error">{plan.error}</small> : staying > 0 && <small>{staying} {staying === 1 ? "se queda" : "se quedan"} en la bandeja</small>}<button className="ghost" onClick={onClose}>Cancelar</button><button className="primary" disabled={busy || !chosen.size} onClick={() => void apply()}>{busy ? "Ordenando…" : `Aceptar (${chosen.size})`}</button></footer>}
+    </div>
+  </div>, document.body);
+}
+
 const FOLDER_COLORS = ["#e75e3a", "#e0912f", "#8aa63a", "#3f9d6c", "#2f9c9c", "#3d86c6", "#5a6fd1", "#8560c9", "#c056a8", "#d9537a"];
 
 
@@ -596,7 +701,9 @@ function BoardsGrid({ boards, collections, videos, onOpen }: { boards: Collectio
   })}</div>;
 }
 
-export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, collections, tags, models, libraryNavigation, initialTagId, initialMode = "overview", spaces = [], activeSpace = null, shelf = [], initialQuery = "", vibe = null, onVibe, onClearVibe, onSearchQuery, onOpenSpace, onDeleteSpace, onSpaceCreated, onPreview, onAskSource, onRelateSources, onModeChange, onAdd, onOpenVideo, onOpenConversation, onConversationChanged, onRefresh }: {
+export function KnowledgeHome({ focusTagIds = [], allVideos, onClearSpace, scopeActive, profileId, videos, collections, tags, models, libraryNavigation, initialTagId, initialMode = "overview", spaces = [], activeSpace = null, shelf = [], initialQuery = "", vibe = null, onVibe, onClearVibe, onSearchQuery, onOpenSpace, onDeleteSpace, onSpaceCreated, onPreview, onAskSource, onRelateSources, onModeChange, onAdd, onOpenVideo, onOpenConversation, onConversationChanged, onRefresh }: {
+  focusTagIds?: string[];
+  allVideos?: AppVideo[];
   profileId: string;
   videos: AppVideo[];
   collections: Collection[];
@@ -609,8 +716,8 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
   activeSpace?: SmartSpace | null;
   shelf?: AppVideo[];
   initialQuery?: string;
-  vibe?: { title: string; artwork: string; ids: string[] } | null;
-  onVibe?: (video: AppVideo) => void;
+  vibe?: { kind?: "look" | "meaning"; title: string; artwork: string; ids: string[] } | null;
+  onVibe?: (video: AppVideo, kind?: "look" | "meaning") => void;
   onClearVibe?: () => void;
   onSearchQuery?: (query: string) => void;
   onOpenSpace?: (id: string) => void;
@@ -712,7 +819,8 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
   // Como en mymind: empezar a escribir en cualquier parte de la biblioteca lleva directo al buscador.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1 || event.isComposing) return;
+      // Si la tecla ya la usó un atajo de tarjeta (T, M, E, D con el ratón encima), no se escribe en el buscador.
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1 || event.isComposing) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target?.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']")) return;
       if (document.querySelector(".lv-modal, .modal-backdrop, .rail-popover, .lv-folder-menu")) return;
@@ -859,6 +967,29 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
     ...(sort !== "recent" ? [{ key: "sort", label: sort === "oldest" ? "Más antiguas" : sort === "title" ? "Por título" : "Por autor", clear: () => setSort("recent") }] : []),
   ];
 
+  // La bandeja: lo que no está en ningún espacio (ni a mano ni por regla), de lo más nuevo a lo más viejo.
+  const [organizeOpen, setOrganizeOpen] = useState(false);
+  const inbox = useMemo(() => {
+    const library = allVideos ?? videos;
+    const placed = new Set(spaces.flatMap((space) => spaceVideos(space, library, tags).map((video) => video.id)));
+    return library.filter((video) => !placed.has(video.id) && video.status === "ready").sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [allVideos, spaces, tags, videos]);
+  // Una sola etiqueta elegida (desde el panel, el filtro o un #pill): se ofrece «Buscar más».
+  const [tagMoreOpen, setTagMoreOpen] = useState(false);
+  const focusTag = useMemo(() => {
+    const known = new Map<string, { id: string; name: string }>();
+    tags.forEach((tag) => known.set(tag.id, { id: tag.id, name: tag.name }));
+    videos.forEach((video) => video.tags.forEach((tag) => { if (!known.has(tag.id)) known.set(tag.id, { id: tag.id, name: tag.name }); }));
+    const hashPills = queryPills(query).pills.filter((pill) => pill.token.startsWith("#"));
+    const candidates = [...focusTagIds, ...(tagFilter ? [tagFilter] : [])];
+    if (candidates.length === 1 && !hashPills.length) return known.get(candidates[0]) ?? null;
+    if (!candidates.length && hashPills.length === 1) {
+      const wanted = hashPills[0].token.slice(1).replace(/_/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
+      return [...known.values()].find((tag) => tag.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase() === wanted) ?? null;
+    }
+    return null;
+  }, [focusTagIds, query, tagFilter, tags, videos]);
+
   const uploadImages = useCallback(async (files: File[]) => {
     const markdown = files.filter((file) => /\.(md|markdown)$/i.test(file.name));
     let imported = 0;
@@ -943,17 +1074,18 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
     return () => window.clearTimeout(timer);
   }, [upload]);
 
-  // Escape (sin nada abierto ni seleccionado) sale del espacio y vuelve a todo.
+  // Escape (sin nada abierto ni seleccionado) sale de Parecidos / Misma vibra o del espacio y vuelve a todo.
   useEffect(() => {
-    if (!activeSpace || !onClearSpace) return;
+    const leave = vibe ? onClearVibe : activeSpace ? onClearSpace : undefined;
+    if (!leave) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || selectedIds.length) return;
-      if (document.querySelector(".lv-modal, .modal-backdrop, .rail-popover, .lv-folder-menu, .lv-selection-menu")) return;
-      onClearSpace();
+      if (event.key !== "Escape" || event.defaultPrevented || selectedIds.length) return;
+      if (document.querySelector(".lv-modal, .modal-backdrop, .rail-popover, .lv-folder-menu, .lv-selection-menu, .lv-tile-menu, .lv-tagmore-backdrop")) return;
+      leave();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [activeSpace, onClearSpace, selectedIds.length]);
+  }, [activeSpace, onClearSpace, onClearVibe, selectedIds.length, vibe]);
   // ⌘A (fuera de un campo de texto) selecciona todas las tarjetas que se ven, no el texto de la página.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -997,13 +1129,40 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
         if (!name) return;
         const { space } = await readJson<{ space: SmartSpace }>("/api/spaces", { method: "POST", body: JSON.stringify({ name, videoId: ids[0] }) });
         target = space.id;
-        if (ids.length === 1) { setSelectedIds([]); await onRefresh(); return; }
+        if (ids.length === 1) { await leaveCurrentSpace(ids, target); setSelectedIds([]); await onRefresh(); return; }
       }
       await readJson("/api/videos/bulk", { method: "POST", body: JSON.stringify({ videoIds: ids, action: "add_space", spaceId: target }) });
+      await leaveCurrentSpace(ids, target);
       setSelectedIds([]);
       await onRefresh();
     } catch (cause) { setBulkError(cause instanceof Error ? cause.message : "No se pudo añadir al espacio."); }
   }
+  // Dentro de un espacio, arrastrar a otro es MOVER: la tarjeta se va para allá y sale de este
+  // (también si llegó por la regla: queda como excepción de ese espacio).
+  async function leaveCurrentSpace(ids: string[], target: string | null) {
+    if (!activeSpace || !target || target === activeSpace.id) return;
+    await readJson("/api/videos/bulk", { method: "POST", body: JSON.stringify({ videoIds: ids, action: "remove_collection", collectionId: activeSpace.id }) });
+  }
+  // Soltar sobre una etiqueta del recuadro se la pone a la tarjeta (o a todas las seleccionadas).
+  async function dropOnTag(event: React.DragEvent, tagId: string) {
+    event.preventDefault();
+    const ids = draggedIds(event);
+    setCardDrag(false); setDockTarget(null);
+    if (!ids.length) return;
+    try {
+      await readJson("/api/videos/bulk", { method: "POST", body: JSON.stringify({ videoIds: ids, action: "add_tags", tagIds: [tagId] }) });
+      playSound("done");
+      setSelectedIds([]);
+      await onRefresh();
+    } catch (cause) { setBulkError(cause instanceof Error ? cause.message : "No se pudo poner la etiqueta."); }
+  }
+  // Las etiquetas que más usas (las del catálogo y las tuyas), para el recuadro de arrastre.
+  const dockTags = useMemo(() => {
+    const counts = new Map<string, { id: string; name: string; count: number }>();
+    for (const video of allVideos ?? videos) for (const tag of video.tags) { const entry = counts.get(tag.id) ?? { id: tag.id, name: tag.name, count: 0 }; entry.count += 1; counts.set(tag.id, entry); }
+    if (focusTag && !counts.has(focusTag.id)) counts.set(focusTag.id, { ...focusTag, count: Infinity });
+    return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es")).slice(0, 8);
+  }, [allVideos, focusTag, videos]);
   async function addSelectionToNewSpace() {
     const name = window.prompt(`Nombre de la nuevo espacio para ${selectedIds.length} ${selectedIds.length === 1 ? "fuente" : "fuentes"}`)?.trim();
     if (!name) return;
@@ -1114,6 +1273,7 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
           </div></>}
         </span>)}
         <button className="lv-folder-new" onClick={() => setNewFolderOpen(true)} title="Nuevo espacio" aria-label="Nuevo espacio"><Plus size={14} /></button>
+        {spaces.length > 0 && inbox.length > 0 && <button className="lv-organize-chip" onClick={() => setOrganizeOpen(true)} title="La IA propone a qué espacio va cada cosa que aún no está en ninguno"><WandSparkles size={13} /> Ordenar bandeja <small>{inbox.length}</small></button>}
         {folderSuggestion && <span className="lv-folder-suggest"><button onClick={() => void createSuggestedFolder(folderSuggestion.name)} title={`Crear el espacio «${folderSuggestion.name}»: se llena sola con todo lo etiquetado así`}><Sparkles size={13} /> {folderSuggestion.name} <small>{folderSuggestion.count}</small></button><button className="lv-folder-suggest-x" onClick={() => dismissSuggestion(folderSuggestion.name)} title="No sugerir este espacio" aria-label="No sugerir este espacio"><X size={12} /></button></span>}
       </div>}
       </div>
@@ -1130,9 +1290,12 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
           <span className="lv-moment-copy"><strong>{moment.title}</strong><small>{moment.snippet}</small></span>
         </a>)}</div></section>}
         {!vibe && !activeSpace && !deferredQuery.trim() && shownView !== "reader" && <ShelfRow videos={shelf} onOpen={(id) => onPreview ? onPreview(id) : onOpenVideo(id)} onChanged={onRefresh} />}
-        {vibe ? <div className="lv-space-heading lv-vibe-heading">{vibe.artwork && <img src={vibe.artwork} alt="" referrerPolicy="no-referrer" />}<div><h1>Misma vibra</h1><small>Con un aspecto parecido a: {vibe.title}</small></div><button onClick={onClearVibe} title="Salir de Misma vibra" aria-label="Salir de Misma vibra"><X size={15} /></button></div> : null}
+        {focusTag && !vibe && <div className="lv-tagmore-bar"><button onClick={() => setTagMoreOpen(true)} title="Busca en tu biblioteca otras cosas a las que les queda esta etiqueta"><Sparkles size={13} /> Buscar más para #{focusTag.name}</button></div>}
+        {organizeOpen && <OrganizePanel inbox={inbox} spaces={spaces} onClose={() => setOrganizeOpen(false)} onApplied={onRefresh} />}
+        {tagMoreOpen && focusTag && <TagMorePanel tag={focusTag} videos={allVideos ?? videos} onClose={() => setTagMoreOpen(false)} onApplied={onRefresh} />}
+        {vibe ? <div className="lv-space-heading lv-vibe-heading">{vibe.artwork && <img src={vibe.artwork} alt="" referrerPolicy="no-referrer" />}<div><h1>{vibe.kind === "meaning" ? "Parecidos" : "Misma vibra"}</h1><small>{vibe.kind === "meaning" ? "Sobre lo mismo que" : "Con un aspecto parecido a"}: {vibe.title}</small></div><button onClick={onClearVibe} title={vibe.kind === "meaning" ? "Salir de Parecidos" : "Salir de Misma vibra"} aria-label="Salir"><X size={15} /></button></div> : null}
         {boardsOpen && !vibe && !activeSpace ? <BoardsGrid boards={topBoards} collections={collections} videos={videos} onOpen={(id) => { setBoardsOpen(false); if (onOpenSpace) onOpenSpace(id); else setCollectionFilter(id); }} /> : <>
-        {vibe && filteredVideos.length <= 1 && <p className="lv-vibe-empty">Todavía no encuentro nada con un aspecto parecido. Mientras más imágenes guardes, mejor funcionará.</p>}
+        {vibe && filteredVideos.length <= 1 && <p className="lv-vibe-empty">{vibe.kind === "meaning" ? "Todavía no encuentro nada que trate de lo mismo. Mientras más guardes, mejor funcionará." : "Todavía no encuentro nada con un aspecto parecido. Mientras más imágenes guardes, mejor funcionará."}</p>}
         {shownView === "reader" ? <ReaderSplit videos={filteredVideos} catalog={tags} collections={collections} spaces={spaces} onSearch={onSearchQuery} onVibe={onVibe} onChanged={onRefresh} onOpenFull={onOpenVideo} onAsk={(id) => onAskSource?.(id)} /> : shownView === "mosaic" ? <div className={`lv-size-${cardSize}`}><MosaicGrid saver={boardSaver} videos={filteredVideos.slice(0, visibleCount)} onOpen={(id) => onPreview ? onPreview(id, filteredVideos.map((video) => video.id)) : onOpenVideo(id)} selection={selection} onToggleSelect={(id) => setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])} onSelectRange={(ids) => setSelectedIds((current) => [...new Set([...current, ...ids])])} catalog={tags} spaces={spaces} onChanged={onRefresh} onVibe={onVibe} quickNote={!vibe && !activeSpace && !deferredQuery.trim()} /></div> : shownView === "cards" ? <>
           <section className="home-date-group home-source-section"><header><h2>Videos</h2><span>{videoSources.length}</span></header><div className="home-video-cards"><button className="home-add-tile" onClick={onAdd}><Plus size={23} /><strong>Agregar fuente</strong><small>YouTube, X, Reddit, GitHub o web</small></button>{renderedVideoSources.map(renderSourceCard)}</div></section>
           {renderedNoteSources.length > 0 && <section className="home-date-group home-source-section"><header><h2>Notas</h2><span>{noteSources.length}</span></header><div className="home-video-cards">{renderedNoteSources.map(renderSourceCard)}</div></section>}
@@ -1149,17 +1312,26 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
       </div>}
     </div>
     {cardDrag && <div className="lv-drag-dock" aria-label="Soltar en un espacio">
-      <small>Suéltala en un espacio</small>
+      <small>{activeSpace ? "Mover a" : "Espacio"}</small>
       <div>
-        {spaces.map((space) => <button key={space.id} className={dockTarget === space.id ? "over" : ""}
+        {spaces.filter((space) => space.id !== activeSpace?.id).map((space) => <button key={space.id} className={dockTarget === space.id ? "over" : ""}
           onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDockTarget(space.id); }}
           onDragLeave={() => setDockTarget((current) => current === space.id ? null : current)}
           onDrop={(event) => void dropIntoSpace(event, space.id)}><i style={{ borderColor: space.color, background: dockTarget === space.id ? space.color : undefined }} />{space.name}</button>)}
         <button className={`new ${dockTarget === "new" ? "over" : ""}`}
           onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDockTarget("new"); }}
           onDragLeave={() => setDockTarget((current) => current === "new" ? null : current)}
-          onDrop={(event) => void dropIntoSpace(event, null)}><Plus size={14} /> Nuevo espacio</button>
+          onDrop={(event) => void dropIntoSpace(event, null)}><Plus size={13} /> Nuevo</button>
       </div>
+      {dockTags.length > 0 && <>
+        <small>Etiqueta</small>
+        <div className="lv-drag-dock-tags">
+          {dockTags.map((tag) => <button key={tag.id} className={dockTarget === `tag:${tag.id}` ? "over" : ""}
+            onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDockTarget(`tag:${tag.id}`); }}
+            onDragLeave={() => setDockTarget((current) => current === `tag:${tag.id}` ? null : current)}
+            onDrop={(event) => void dropOnTag(event, tag.id)}><Hash size={13} />{tag.name}</button>)}
+        </div>
+      </>}
     </div>}
     {selectedIds.length > 0 && mode === "overview" && <SelectionBar count={selectedIds.length} tags={tags} spaces={spaces}
       selectedTags={(() => { const counts = new Map<string, { id: string; name: string; count: number }>(); for (const video of videos) if (selection.has(video.id)) for (const tag of video.tags) { const entry = counts.get(tag.id) ?? { id: tag.id, name: tag.name, count: 0 }; entry.count += 1; counts.set(tag.id, entry); } return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)); })()}
@@ -1181,8 +1353,8 @@ export function KnowledgeHome({ onClearSpace, scopeActive, profileId, videos, co
     {timeline && <TimelineModal title={timeline.title} videos={timeline.videos} onClose={() => setTimeline(null)} onOpen={(id) => { setTimeline(null); if (onPreview) onPreview(id); else onOpenVideo(id); }} />}
     {taggingOpen && <BulkTaggingModal videoIds={selectedIds} videos={videos} tags={tags} models={models} onClose={() => setTaggingOpen(false)} onDone={onRefresh} />}
     {upload && <div className={`lv-upload-status ${upload.error ? "error" : ""}`}>{upload.text}</div>}
-    {savingSpace && <SaveSpaceModal query={query} onClose={() => setSavingSpace(false)} onSaved={(space) => { setSavingSpace(false); onSpaceCreated?.(space); }} />}
-    {newFolderOpen && <SaveSpaceModal query="" onClose={() => setNewFolderOpen(false)} onSaved={(space) => { setNewFolderOpen(false); onSpaceCreated?.(space); }} />}
+    {savingSpace && <SaveSpaceModal query={query} videos={allVideos ?? videos} onClose={() => setSavingSpace(false)} onSaved={(space) => { setSavingSpace(false); onSpaceCreated?.(space); }} />}
+    {newFolderOpen && <SaveSpaceModal query="" videos={allVideos ?? videos} onClose={() => setNewFolderOpen(false)} onSaved={(space) => { setNewFolderOpen(false); onSpaceCreated?.(space); }} />}
   </main>;
 }
 

@@ -102,7 +102,31 @@ async function remember(result, title) {
   await showSaved();
 }
 
+// X corta los posts largos en la lista («Mostrar más») y su API pública también. Para guardarlos completos se abre
+// la página del post en una pestaña de fondo (con tu sesión, sin servicios de terceros), se lee y se cierra.
+async function completeTruncatedTweet(data) {
+  const first = data?.items?.[0];
+  if (!first?.truncated || !/^https:\/\/(x|twitter)\.com\//.test(first.url || "")) return data;
+  let tab = null;
+  try {
+    tab = await extensionApi.tabs.create({ url: first.url, active: false });
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const page = await readStructured(tab);
+      const full = page?.items?.find((item) => item.externalId === first.externalId);
+      if (full?.text && full.text.length > first.text.length) {
+        const items = [{ ...first, text: full.text, truncated: false }, ...data.items.slice(1)];
+        const firstLine = full.text.split("\n").find(Boolean) || data.title;
+        return { ...data, items, title: firstLine.length > 110 ? `${firstLine.slice(0, 107).trim()}…` : firstLine, description: items.map((item) => item.text).join("\n\n").slice(0, 3_000) };
+      }
+    }
+  } catch { /* sin pestaña: se guarda lo que se pudo leer */ }
+  finally { if (tab?.id) extensionApi.tabs.remove(tab.id).catch(() => {}); }
+  return data;
+}
+
 async function captureStructured(data, options = {}) {
+  data = await completeTruncatedTweet(data);
   const config = await settings();
   const tags = options.tags || globalThis.LuminaShared.proposeTags({ url: data.url, title: data.parentTitle || data.title, description: data.description });
   const analyze = options.mode ? options.mode === "process" : config.defaultMode !== "save";
@@ -360,6 +384,8 @@ extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return { ok: true };
     }
     if (message.type === "LUMINA_IS_LUMINA") { const config = await settings(); try { return { lumina: new URL(config.serverUrl).origin === message.origin }; } catch { return { lumina: false }; } }
+    if (message.type === "LUMINA_ARCHIVE") return request("/api/extension/update", { id: message.id, archive: true });
+    if (message.type === "LUMINA_PROPOSE_TITLE") return request("/api/extension/title", { id: message.id || undefined, url: message.url, title: message.title || "", text: String(message.text || "").slice(0, 6_000), author: message.author || "" });
     if (message.type === "LUMINA_ITEM") return request(`/api/extension/item?id=${encodeURIComponent(message.id)}`);
     if (message.type === "LUMINA_ADD_NOTE") return request("/api/extension/note", { id: message.id, note: message.note });
     if (message.type === "LUMINA_OPEN") { const config = await settings(); await extensionApi.tabs.create({ url: `${config.serverUrl}${message.path || "/"}` }); return { ok: true }; }

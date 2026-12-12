@@ -232,6 +232,8 @@ export type SmartSpace = {
   query: string;
   createdAt: string;
   itemIds: string[];
+  // Tarjetas que la regla incluiría pero que sacaste a mano.
+  excludedIds?: string[];
 };
 
 export type Highlight = {

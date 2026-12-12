@@ -82,8 +82,9 @@ export function mobileLibrary() {
   const membership = new Map<string, string[]>();
   for (const folder of folders) {
     const manual = new Set(folder.itemIds);
+    const excluded = new Set(folder.excludedIds ?? []);
     for (const video of videos) {
-      if (!manual.has(video.id) && !(folder.query && spaceQueryMatches(folder.query, video, catalog))) continue;
+      if (!manual.has(video.id) && !(folder.query && !excluded.has(video.id) && spaceQueryMatches(folder.query, video, catalog))) continue;
       membership.set(video.id, [...(membership.get(video.id) ?? []), folder.id]);
     }
   }

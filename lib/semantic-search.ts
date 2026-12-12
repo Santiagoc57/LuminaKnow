@@ -72,3 +72,67 @@ export async function semanticSearch(query: string, limit = 40) {
   const cutoff = Math.max(MIN_SCORE, (ranked[0]?.[1] ?? 0) - RELATIVE_WINDOW);
   return ranked.filter(([, score]) => score >= cutoff).slice(0, limit).map(([id, score]) => ({ id, score: Math.round(score * 1000) / 1000 }));
 }
+
+// «Parecidos»: otras fuentes de tu biblioteca que hablan de lo mismo que esta, aunque no compartan etiqueta,
+// espacio ni palabras. Usa la huella de lo esencial de cada fuente (título, descripción, resumen y notas) y le
+// resta la huella media de toda la biblioteca: así destaca de qué trata cada una y no lo que todas comparten.
+const SIMILAR_MIN_SCORE = Number(process.env.LUMINA_SIMILAR_MIN_SCORE ?? 0.11);
+
+export function normalized(values: Float32Array) {
+  let size = 0;
+  for (const value of values) size += value * value;
+  size = Math.sqrt(size) || 1;
+  return values.map((value) => value / size);
+}
+
+// Huella de «de qué trata» cada fuente, ya centrada respecto a toda la biblioteca.
+export async function meaningPrints(includeId?: string) {
+  const { syncLocalVectors } = await import("./local-embeddings");
+  if (Date.now() - lastSync > 20_000) { await syncLocalVectors(); lastSync = Date.now(); }
+  const rows = getDb().prepare(`
+    SELECT l.video_id AS videoId, l.vector FROM local_vectors l
+    JOIN videos v ON v.id = l.video_id LEFT JOIN retrieval_units r ON r.id = l.unit_id
+    WHERE (v.archived_at IS NULL OR v.id = ?) AND (substr(l.unit_id, 1, 6) = 'basic_' OR r.source_kind IN ('summary', 'note'))
+  `).all(includeId ?? "") as Array<{ videoId: string; vector: Buffer }>;
+  const sums = new Map<string, Float32Array>();
+  for (const row of rows) {
+    const values = vector(row.vector);
+    const sum = sums.get(row.videoId) ?? new Float32Array(values.length);
+    if (sum.length !== values.length) continue;
+    for (let index = 0; index < values.length; index += 1) sum[index] += values[index];
+    sums.set(row.videoId, sum);
+  }
+  const prints = new Map([...sums].map(([id, sum]) => [id, normalized(sum)]));
+  if (prints.size < 3) return prints;
+  const size = prints.values().next().value!.length;
+  const mean = new Float32Array(size);
+  for (const print of prints.values()) for (let index = 0; index < size; index += 1) mean[index] += print[index] / prints.size;
+  for (const [id, print] of prints) prints.set(id, normalized(print.map((value, index) => value - mean[index])));
+  return prints;
+}
+
+function rankAgainst(seed: Float32Array, prints: Map<string, Float32Array>, skip: Set<string>, limit: number, minScore = SIMILAR_MIN_SCORE) {
+  const ranked = [...prints.entries()].filter(([id]) => !skip.has(id)).map(([id, print]) => [id, cosineSimilarity(seed, print)] as const).sort((a, b) => b[1] - a[1]);
+  const cutoff = Math.max(minScore, (ranked[0]?.[1] ?? 0) * 0.6);
+  return ranked.filter(([, score]) => score >= cutoff).slice(0, limit).map(([id, score]) => ({ id, score: Math.round(score * 1000) / 1000 }));
+}
+
+export async function similarByMeaning(videoId: string, limit = 30) {
+  const prints = await meaningPrints(videoId);
+  const seed = prints.get(videoId);
+  if (!seed) return null;
+  if (prints.size < 3) return [];
+  return rankAgainst(seed, prints, new Set([videoId]), limit);
+}
+
+// «Buscar más para esta etiqueta»: fuentes sin la etiqueta que tratan de lo mismo que las que ya la tienen.
+export async function suggestForTag(tagId: string, limit = 40) {
+  const tagged = new Set((getDb().prepare("SELECT video_id AS id FROM video_tags WHERE tag_id = ?").all(tagId) as Array<{ id: string }>).map((row) => row.id));
+  const prints = await meaningPrints();
+  const members = [...tagged].map((id) => prints.get(id)).filter((print) => print !== undefined) as Float32Array[];
+  if (!members.length || prints.size < 3) return [];
+  const center = new Float32Array(members[0].length);
+  for (const print of members) for (let index = 0; index < center.length; index += 1) center[index] += print[index];
+  // Con pocas fuentes de ejemplo, la huella del grupo es menos segura: se pide un poco más de parecido.
+  return rankAgainst(normalized(center), prints, tagged, limit, members.length < 3 ? 0.16 : SIMILAR_MIN_SCORE);
+}

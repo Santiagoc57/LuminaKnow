@@ -79,6 +79,12 @@ function migrate(db: Database.Database) {
       collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
       PRIMARY KEY(video_id, collection_id)
     );
+    -- Tarjetas que sacaste a mano de un espacio con regla: la regla ya no las vuelve a meter.
+    CREATE TABLE IF NOT EXISTS collection_exclusions (
+      video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+      collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+      PRIMARY KEY(video_id, collection_id)
+    );
     CREATE TABLE IF NOT EXISTS notes (
       video_id TEXT PRIMARY KEY REFERENCES videos(id) ON DELETE CASCADE,
       content TEXT NOT NULL,

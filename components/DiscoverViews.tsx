@@ -65,6 +65,7 @@ import { Headphones,
   Target,
   Megaphone,
   Gamepad2,
+  ScanSearch,
 } from "lucide-react";
 import type { GhostAction } from "@/lib/ghost-prompt";
 import { findHighlightRanges } from "@/lib/highlight-ranges";
@@ -131,11 +132,13 @@ function sourcePreview(video: AppVideo) {
 
 function savedAgo(value: string) {
   const days = Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000);
-  if (days <= 0) return "Guardado hoy";
-  if (days === 1) return "Guardado ayer";
-  if (days < 30) return `Guardado hace ${days} días`;
+  if (days <= 0) return "Hoy";
+  if (days === 1) return "Ayer";
+  if (days < 30) return `Hace ${days} días`;
   const months = Math.floor(days / 30);
-  return months < 12 ? `Guardado hace ${months} ${months === 1 ? "mes" : "meses"}` : `Guardado hace ${Math.floor(months / 12)} a`;
+  if (months < 12) return `Hace ${months === 1 ? "un mes" : `${months} meses`}`;
+  const years = Math.floor(months / 12);
+  return `Hace ${years === 1 ? "un año" : `${years} años`}`;
 }
 
 type DetailPayload = { video: AppVideo; transcript: Array<{ id: number; startSeconds: number; text: string }>; connections?: { backlinks: NoteConnection[]; outgoing: NoteConnection[] }; related?: RelatedItem[] };
@@ -478,6 +481,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
   if (video.sourceType === "youtube") {
     // Como mymind: el video ocupa la pantalla; el resumen y las etiquetas viven en el panel de la derecha.
     return <div className="lv-reading lv-video">
+      <VideoLinkTools url={video.url} />
       <div className="lv-player">{playing
         ? <iframe src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1`} title={video.title} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
         : <button onClick={() => setPlaying(true)} aria-label={`Reproducir ${video.title}`}>{artwork && <img src={artwork} alt="" />}<span><Play size={26} fill="currentColor" /></span></button>}</div>
@@ -504,9 +508,12 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     // Como mymind: el tweet como tarjeta centrada, con su imagen; el resto vive en el panel.
     return <div className="lv-tweet-stage">
       {languageToggle}
-      <div className="lv-tweets">
-        {shown.map((item, index) => <TweetCard key={item.id} item={item} fallbackName={video.channel} highlights={highlights} joined={index < shown.length - 1} />)}
-        <a className="lv-tweet-foot" href={video.url} target="_blank" rel="noreferrer"><span>Publicación de {shown[0]?.authorHandle ? `@${shown[0].authorHandle.replace(/^@/, "")}` : video.channel}</span><b>𝕏</b></a>
+      <div className="lv-tweet-row">
+        <div className="lv-tweets">
+          {shown.map((item, index) => <TweetCard key={item.id} item={item} fallbackName={video.channel} highlights={highlights} joined={index < shown.length - 1} />)}
+          <a className="lv-tweet-foot" href={video.url} target="_blank" rel="noreferrer"><span>Publicación de {shown[0]?.authorHandle ? `@${shown[0].authorHandle.replace(/^@/, "")}` : video.channel}</span><b>𝕏</b></a>
+        </div>
+        <SourceLinks url={video.url} icon={<b className="lv-x-mark">𝕏</b>} label="Abrir en X" layout="column" />
       </div>
       <div className="lv-tweet-clips"><LooseClips highlights={highlights} texts={shown.map((item) => item.text)} /></div>
     </div>;
@@ -523,8 +530,8 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     const cleanTitle = video.title.replace(/\s*:\s*r\/[\w]+\s*$/, "");
     const onlyTitle = !isComment && comments.length === 0 && !postBody && !post?.previewUrl && items.every((item) => item.text.trim() === video.title.trim() || item.text.trim() === cleanTitle);
     return <div className="lv-reading lv-thread">
-      {isComment ? <p className="lv-site">Comentario en {first.metadata?.parentUrl ? <a href={first.metadata.parentUrl} target="_blank" rel="noreferrer">{first.metadata.parentTitle || "la publicación"}</a> : first.metadata?.parentTitle || "Reddit"}</p> : <header className="lv-reddit-head">
-        <p>{subreddit && <span className="lv-subreddit">{subreddit}</span>}{video.channel && !/reddit\.com$/.test(video.channel) && <span>{subreddit ? video.channel.replace(` · ${subreddit}`, "") : video.channel}</span>}{video.sourcePublishedAt && <span>{formatShortDate(video.sourcePublishedAt)}</span>}</p>
+      {isComment ? <p className="lv-site lv-site-links"><span>Comentario en {first.metadata?.parentUrl ? <a href={first.metadata.parentUrl} target="_blank" rel="noreferrer">{first.metadata.parentTitle || "la publicación"}</a> : first.metadata?.parentTitle || "Reddit"}</span><SourceLinks url={video.url} icon={<SnooMark />} label="Abrir en Reddit" /></p> : <header className="lv-reddit-head">
+        <p>{subreddit && <span className="lv-subreddit">{subreddit}</span>}{video.channel && !/reddit\.com$/.test(video.channel) && <span>{subreddit ? video.channel.replace(` · ${subreddit}`, "") : video.channel}</span>}{video.sourcePublishedAt && <span>{formatShortDate(video.sourcePublishedAt)}</span>}<SourceLinks url={video.url} icon={<SnooMark />} label="Abrir en Reddit" /></p>
         <h1>{cleanTitle}</h1>
       </header>}
       <LooseClips highlights={highlights} texts={items.map((item) => item.text)} variant="comments" />
@@ -846,7 +853,7 @@ function ImageSummary({ video, busy, onRegenerate }: { video: AppVideo; busy: bo
 }
 
 // Acciones de imagen, discretas bajo el resumen: el resto (título, resumen, etiquetas) ya lo dice la IA.
-function VisualSection({ video, onVibe, onPalette, busy }: { video: AppVideo; onDescribe?: () => void; busy: boolean; onSearch?: (query: string) => void; onVibe?: (video: AppVideo) => void; onPalette?: () => void }) {
+function VisualSection({ video, onVibe, onPalette, busy }: { video: AppVideo; onDescribe?: () => void; busy: boolean; onSearch?: (query: string) => void; onVibe?: (video: AppVideo, kind?: "look" | "meaning") => void; onPalette?: () => void }) {
   const visual = video.visual;
   const palette = onPalette && (visual?.colors ?? []).length >= 2;
   const vibe = onVibe && visual?.hasPrint;
@@ -884,7 +891,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
   onNavigate: (id: string) => void;
   onNoteReplaced: () => void;
   onSearch?: (query: string) => void;
-  onVibe?: (video: AppVideo) => void;
+  onVibe?: (video: AppVideo, kind?: "look" | "meaning") => void;
   ghost: { entries: GhostEntry[]; context: string; inputRef: React.RefObject<HTMLTextAreaElement | null>; onClearContext: () => void; onAsk: (question: string) => void; onRetry: (entry: GhostEntry) => void; onDismiss: (id: number) => void };
   onJumpToHighlight: (id: string) => void;
   onRemoveHighlight: (id: string) => void;
@@ -981,6 +988,8 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
   const highlights = (video.highlights ?? []).filter((highlight) => video.sourceType === "youtube" || bodyTexts.some((text) => text && findHighlightRanges(text, [highlight]).length));
 
   const ghostProps = { ...ghost, onSave: saveGhostAnswer, chat: chatMode, onOpenChat: () => onChatMode?.(true), onCloseChat: () => onChatMode?.(false), suggestions: ghostSuggestions(video) };
+  // En YouTube, TikTok, X y Reddit, copiar enlace y abrir el original ya están junto a la fuente.
+  const linksBesidePlayer = video.sourceType === "youtube" || video.sourceType === "x" || video.sourceType === "reddit" || Boolean(tiktokId(video.url));
   const footer = <footer className="lv-actions"><div className="lv-actions-inner">
       {collectionsOpen && collections && <div className="lv-collection-picker" role="menu">
         {spaces && <>
@@ -1000,12 +1009,13 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
       {onToggleMinutes && (video.sourceType === "youtube" || video.sourceType === "audio") && <button className={minutesOpen ? "on" : ""} aria-pressed={minutesOpen} onClick={onToggleMinutes} title="Resumen minuto a minuto" aria-label="Resumen minuto a minuto"><ListOrdered size={16} /></button>}
       
       {onToggleRelated && <button className={relatedOpen ? "on" : ""} aria-pressed={relatedOpen} onClick={onToggleRelated} title={`Conexiones y grafo${relatedCount ? ` · ${relatedCount}` : ""}`} aria-label="Conexiones y grafo"><Link2 size={16} /></button>}
+      {onVibe && !isPalette && <button onClick={() => onVibe(video, "meaning")} title="Parecidos: otras cosas de tu biblioteca sobre lo mismo" aria-label="Parecidos"><ScanSearch size={16} /></button>}
       {isImage && <a href={video.thumbnailUrl} download title="Descargar" aria-label="Descargar imagen"><ArrowDown size={16} /></a>}
       {isPdf && <a href={`/api/media/${video.id}.pdf`} download={`${video.title.slice(0, 80)}.pdf`} title="Descargar PDF" aria-label="Descargar PDF"><ArrowDown size={16} /></a>}
       {collections && <button className={video.collections.length || inSomeSpace ? "on" : ""} onClick={() => setCollectionsOpen((current) => !current)} title="Espacios" aria-label="Espacios" aria-expanded={collectionsOpen}><Circle size={16} /></button>}
       <button className={video.topPosition !== null && video.topPosition !== undefined ? "on" : ""} disabled={busy} aria-pressed={video.topPosition !== null && video.topPosition !== undefined} onClick={() => { if (video.topPosition === null || video.topPosition === undefined) playSound("pin"); void patch(video.topPosition !== null && video.topPosition !== undefined ? "unpin" : "pin"); }} title={video.topPosition !== null && video.topPosition !== undefined ? "Quitar de En mente" : "Poner en En mente"} aria-label={video.topPosition !== null && video.topPosition !== undefined ? "Quitar de En mente" : "Poner en En mente"}><Pin size={16} /></button>
-      {!isLocal && <button onClick={() => void copyLink()} title={copied ? "Enlace copiado" : "Copiar enlace"} aria-label="Copiar enlace">{copied ? <Check size={16} /> : <Copy size={16} />}</button>}
-      {!isLocal && <a href={video.url} target="_blank" rel="noreferrer" title="Abrir original" aria-label="Abrir original"><ExternalLink size={16} /></a>}
+      {!isLocal && !linksBesidePlayer && <button onClick={() => void copyLink()} title={copied ? "Enlace copiado" : "Copiar enlace"} aria-label="Copiar enlace">{copied ? <Check size={16} /> : <Copy size={16} />}</button>}
+      {!isLocal && !linksBesidePlayer && <a href={video.url} target="_blank" rel="noreferrer" title="Abrir original" aria-label="Abrir original"><ExternalLink size={16} /></a>}
       {video.archivedAt
         ? <button disabled={busy} onClick={() => void patch("unarchive")} title="Restaurar" aria-label="Restaurar"><RotateCcw size={16} /></button>
         : <button disabled={busy} onClick={() => { playSound("remove"); void patch("archive").then(() => onArchived?.()); }} title="Archivar (se puede restaurar)" aria-label="Archivar"><Trash2 size={16} /></button>}
@@ -1014,7 +1024,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
   return <aside className="lv-insight">
     <header>
       <strong>{video.title}</strong>
-      <small>{savedAgo(video.createdAt)}{!video.url.startsWith("local://") && <> · <a href={video.url} target="_blank" rel="noreferrer">{sourceHost(video)}</a></>}{!isNote && !isPalette && <> · <button className="lv-retitle" disabled={busy} onClick={() => void patch("retitle")} title="Otro título (la IA escribe uno nuevo)" aria-label="Otro título"><RefreshCw size={12} /></button></>}</small>
+      <small title={`Guardado el ${new Date(video.createdAt).toLocaleDateString("es")}`}>{savedAgo(video.createdAt)}{!video.url.startsWith("local://") && !linksBesidePlayer && <> · <a href={video.url} target="_blank" rel="noreferrer">{sourceHost(video)}</a></>}{!isNote && !isPalette && <> · <button className="lv-retitle lv-propose-title" disabled={busy} onClick={() => void patch("retitle")} title="La IA propone un título según para qué sirve esto"><WandSparkles size={12} className={busy ? "spin" : ""} /> Proponer título</button></>}</small>
     </header>
     {isImage ? <ImageSummary video={video} busy={busy} onRegenerate={() => void patch("retry")} /> : isNote || isPalette ? null : summary ? <section className={`lv-tldr ${expanded ? "open" : ""}`}>
       <div className="lv-tldr-head"><button onClick={() => setExpanded((current) => !current)} aria-expanded={expanded}><span><Sparkles size={13} /> Resumen</span><ChevronDown size={14} /></button><button className="lv-regenerate" disabled={busy} onClick={() => void patch("retry")} title="Regenerar el resumen y las etiquetas" aria-label="Regenerar"><RefreshCw size={12} /></button></div>
@@ -1075,7 +1085,7 @@ export function SourceDetail({ videoId, onNavigate, catalog, collections, spaces
   collections?: LibraryCollection[];
   spaces?: SmartSpace[];
   onSearch?: (query: string) => void;
-  onVibe?: (video: AppVideo) => void;
+  onVibe?: (video: AppVideo, kind?: "look" | "meaning") => void;
   onChanged?: () => Promise<void>;
   onOpenFull?: (id: string) => void;
   onAsk?: (id: string) => void;
@@ -1199,7 +1209,7 @@ export function DetailModal({ videoId: initialVideoId, sequence = [], catalog, c
   collections?: LibraryCollection[];
   spaces?: SmartSpace[];
   onSearch?: (query: string) => void;
-  onVibe?: (video: AppVideo) => void;
+  onVibe?: (video: AppVideo, kind?: "look" | "meaning") => void;
   onClose: () => void;
   onChanged?: () => Promise<void>;
   onOpenFull?: (id: string) => void;
@@ -1255,7 +1265,7 @@ export function ReaderSplit({ videos, catalog, collections, spaces, onSearch, on
   collections?: LibraryCollection[];
   spaces?: SmartSpace[];
   onSearch?: (query: string) => void;
-  onVibe?: (video: AppVideo) => void;
+  onVibe?: (video: AppVideo, kind?: "look" | "meaning") => void;
   onChanged: () => Promise<void>;
   onOpenFull?: (id: string) => void;
   onAsk: (id: string) => void;
@@ -1418,7 +1428,7 @@ export function MosaicCard({ video, onOpen, selected = false, selecting = false,
   onToggleSelect?: (range?: boolean) => void;
   onMenu?: (x: number, y: number) => void;
   saver?: BoardSaver;
-  onVibe?: (video: AppVideo) => void;
+  onVibe?: (video: AppVideo, kind?: "look" | "meaning") => void;
 }) {
   const [artFailed, setArtFailed] = useState(false);
   const [useOriginal, setUseOriginal] = useState(false);
@@ -1439,7 +1449,7 @@ export function MosaicCard({ video, onOpen, selected = false, selecting = false,
       <p>Un momento.<br />Lo estoy guardando para ti.</p>
     </div>;
   }
-  return <div className={`lv-tile src-${accent.key} ${artwork ? "has-art" : isQuote ? "is-quote" : "is-text"} ${selected ? "selected" : ""}`} aria-pressed={selecting ? selected : undefined}
+  return <div className={`lv-tile src-${accent.key} ${artwork ? "has-art" : isQuote ? "is-quote" : "is-text"} ${selected ? "selected" : ""}`} data-tile-id={video.id} aria-pressed={selecting ? selected : undefined}
     {...pressable(press)}
     onMouseDown={(event) => { if (event.shiftKey || event.metaKey || event.ctrlKey) event.preventDefault(); }}
     draggable
@@ -1553,7 +1563,7 @@ async function copyImageToClipboard(url: string) {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
 }
 
-type TileMenuState = { video: AppVideo; x: number; y: number };
+type TileMenuState = { video: AppVideo; x: number; y: number; view?: "root" | "tags" | "spaces" };
 
 function TileMenu({ menu, catalog, spaces, onClose, onChanged, onOpen, onVibe, onNotice }: {
   menu: TileMenuState;
@@ -1562,11 +1572,11 @@ function TileMenu({ menu, catalog, spaces, onClose, onChanged, onOpen, onVibe, o
   onClose: () => void;
   onChanged: () => Promise<void>;
   onOpen: (id: string) => void;
-  onVibe?: (video: AppVideo) => void;
+  onVibe?: (video: AppVideo, kind?: "look" | "meaning") => void;
   onNotice: (text: string, undoId?: string) => void;
 }) {
   const { video } = menu;
-  const [view, setView] = useState<"root" | "tags" | "spaces">("root");
+  const [view, setView] = useState<"root" | "tags" | "spaces">(menu.view ?? "root");
   const [filter, setFilter] = useState("");
   const [newSpace, setNewSpace] = useState("");
   const [position, setPosition] = useState({ left: menu.x, top: menu.y });
@@ -1605,11 +1615,12 @@ function TileMenu({ menu, catalog, spaces, onClose, onChanged, onOpen, onVibe, o
 
   return <div ref={ref} className="lv-tile-menu" role="menu" aria-label={`Acciones de ${video.title}`} style={position} onContextMenu={(event) => event.preventDefault()}>
     {view === "root" && <>
-      <button role="menuitem" onClick={() => { onClose(); onOpen(video.id); }}><Maximize2 size={14} /> Abrir</button>
+      <button role="menuitem" onClick={() => { onClose(); onOpen(video.id); }}><Maximize2 size={14} /> Abrir<kbd>E</kbd></button>
+      {onVibe && <button role="menuitem" onClick={() => { onClose(); onVibe(video, "meaning"); }}><ScanSearch size={14} /> Parecidos</button>}
       {onVibe && video.visual?.hasPrint && <button role="menuitem" onClick={() => { onClose(); onVibe(video); }}><Palette size={14} /> Misma vibra</button>}
       <hr />
-      <button role="menuitem" onClick={() => setView("tags")}><Tag size={14} /> Etiquetas<ChevronRight size={13} /></button>
-      <button role="menuitem" onClick={() => setView("spaces")}><Folder size={14} /> Espacios<ChevronRight size={13} /></button>
+      <button role="menuitem" onClick={() => setView("tags")}><Tag size={14} /> Etiquetas<kbd>T</kbd><ChevronRight size={13} /></button>
+      <button role="menuitem" onClick={() => setView("spaces")}><Folder size={14} /> Espacios<kbd>M</kbd><ChevronRight size={13} /></button>
       <button role="menuitem" onClick={() => { if (!pinned) playSound("pin"); void run(() => patch(pinned ? "unpin" : "pin")); }}><Pin size={14} /> {pinned ? "Quitar de En mente" : "Poner en En mente"}</button>
       <button role="menuitem" onClick={() => { if (!video.consumedAt) playSound("done"); void run(() => patch(video.consumedAt ? "unconsume" : "consume")); }}><Check size={14} /> {video.consumedAt ? "Marcar como pendiente" : labels.pending}</button>
       <hr />
@@ -1619,7 +1630,7 @@ function TileMenu({ menu, catalog, spaces, onClose, onChanged, onOpen, onVibe, o
       {!isLocal && <button role="menuitem" onClick={() => copy(() => navigator.clipboard.writeText(video.url), "Enlace copiado.")}><Copy size={14} /> Copiar enlace</button>}
       {!isLocal && <a role="menuitem" href={video.url} target="_blank" rel="noreferrer" onClick={onClose}><ExternalLink size={14} /> Abrir original</a>}
       <hr />
-      <button role="menuitem" className="danger" onClick={() => { playSound("remove"); void run(() => patch("archive"), "Archivada.", video.id); }}><Trash2 size={14} /> Archivar</button>
+      <button role="menuitem" className="danger" onClick={() => { playSound("remove"); void run(() => patch("archive"), "Archivada.", video.id); }}><Trash2 size={14} /> Archivar<kbd>D</kbd></button>
     </>}
     {view === "tags" && <>
       <button className="lv-tile-menu-back" onClick={() => { setView("root"); setFilter(""); }}><ArrowLeft size={13} /> Etiquetas</button>
@@ -1653,7 +1664,7 @@ export function MosaicGrid({ videos, onOpen, selection, onToggleSelect, onSelect
   catalog?: LibraryTag[];
   spaces?: SmartSpace[];
   onChanged?: () => Promise<void>;
-  onVibe?: (video: AppVideo) => void;
+  onVibe?: (video: AppVideo, kind?: "look" | "meaning") => void;
   quickNote?: boolean;
 }) {
   const [menu, setMenu] = useState<TileMenuState | null>(null);
@@ -1676,10 +1687,78 @@ export function MosaicGrid({ videos, onOpen, selection, onToggleSelect, onSelect
     } else onToggleSelect?.(id);
     anchor.current = id;
   };
+  // Atajos sobre la tarjeta bajo el ratón (o la elegida con las flechas): T etiquetas, M espacios,
+  // E o Enter abrir, D archivar (con Deshacer). Las flechas se mueven entre tarjetas según dónde están en pantalla.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const hoveredId = useRef<string | null>(null);
+  const [keyId, setKeyId] = useState<string | null>(null);
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    grid.querySelectorAll(".kb-focus").forEach((node) => node.classList.remove("kb-focus"));
+    if (keyId) grid.querySelector(`[data-tile-id="${CSS.escape(keyId)}"]`)?.classList.add("kb-focus");
+  }, [keyId, videos]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || menu) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      if (document.querySelector(".lv-modal, .modal-backdrop, .lv-tagmore-backdrop, .lv-selection-menu")) return;
+      const grid = gridRef.current;
+      if (!grid) return;
+      if (keyId && event.key === "Escape") { event.stopPropagation(); setKeyId(null); return; }
+      const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const id = keyId ?? hoveredId.current;
+      if (arrows[event.key]) {
+        const tiles = [...grid.querySelectorAll<HTMLElement>("[data-tile-id]")];
+        if (!tiles.length) return;
+        event.preventDefault();
+        const current = id ? tiles.find((tile) => tile.dataset.tileId === id) : undefined;
+        let next: HTMLElement | undefined;
+        if (!current) next = tiles.find((tile) => tile.getBoundingClientRect().bottom > 0) ?? tiles[0];
+        else {
+          const [dx, dy] = arrows[event.key];
+          const from = current.getBoundingClientRect();
+          const cx = from.left + from.width / 2; const cy = from.top + from.height / 2;
+          let best = Infinity;
+          for (const tile of tiles) {
+            if (tile === current) continue;
+            const box = tile.getBoundingClientRect();
+            const x = box.left + box.width / 2 - cx; const y = box.top + box.height / 2 - cy;
+            const along = x * dx + y * dy;
+            if (along <= 4) continue;
+            const across = Math.abs(dx ? y : x);
+            const score = along + across * 2.5;
+            if (score < best) { best = score; next = tile; }
+          }
+        }
+        if (next) { setKeyId(next.dataset.tileId!); next.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+        return;
+      }
+      if (!id || event.shiftKey) return;
+      const video = videos.find((item) => item.id === id);
+      if (!video) return;
+      const key = event.key.toLowerCase();
+      const tile = grid.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(id)}"]`);
+      const box = tile?.getBoundingClientRect();
+      const at = { x: box ? box.left + Math.min(box.width - 20, 24) : window.innerWidth / 2, y: box ? box.top + 24 : window.innerHeight / 3 };
+      if ((key === "t" || key === "m") && onChanged) { event.preventDefault(); setMenu({ video, ...at, view: key === "t" ? "tags" : "spaces" }); return; }
+      if (key === "e" || (event.key === "Enter" && keyId)) { event.preventDefault(); onOpen(id); return; }
+      if (key === "d" && onChanged) {
+        event.preventDefault();
+        playSound("remove");
+        void readJson(`/api/videos/${id}`, { method: "PATCH", body: JSON.stringify({ action: "archive" }) })
+          .then(() => onChanged()).then(() => setNotice({ text: "Archivada.", undoId: id }))
+          .catch((cause) => setNotice({ text: cause instanceof Error ? cause.message : "No se pudo archivar." }));
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [keyId, menu, onChanged, onOpen, videos]);
   // El menú guarda su fuente al abrirse; se busca la versión actual por si los datos ya cambiaron.
   const menuVideo = menu && (videos.find((video) => video.id === menu.video.id) ?? menu.video);
   return <>
-    <div className="lv-mosaic">{quickNote && onChanged && <QuickNote onCreated={onChanged} />}{videos.map((video) => <MosaicCard key={video.id} video={video} onOpen={() => onOpen(video.id)} selected={selection?.has(video.id)} selecting={selecting} onToggleSelect={onToggleSelect && ((shift?: boolean) => toggle(video.id, shift))} onMenu={onChanged && ((x, y) => setMenu({ video, x, y }))} saver={saver} onVibe={onVibe} onCoverChanged={onChanged && (() => void onChanged())} />)}</div>
+    <div ref={gridRef} className="lv-mosaic" onMouseOver={(event) => { const tile = (event.target as Element).closest<HTMLElement>("[data-tile-id]"); const id = tile?.dataset.tileId ?? null; if (id !== hoveredId.current) { hoveredId.current = id; if (id && keyId && id !== keyId) setKeyId(null); } }} onMouseLeave={() => { hoveredId.current = null; }}>{quickNote && onChanged && <QuickNote onCreated={onChanged} />}{videos.map((video) => <MosaicCard key={video.id} video={video} onOpen={() => onOpen(video.id)} selected={selection?.has(video.id)} selecting={selecting} onToggleSelect={onToggleSelect && ((shift?: boolean) => toggle(video.id, shift))} onMenu={onChanged && ((x, y) => setMenu({ video, x, y }))} saver={saver} onVibe={onVibe} onCoverChanged={onChanged && (() => void onChanged())} />)}</div>
     {menu && menuVideo && onChanged && <TileMenu key={menu.video.id} menu={{ ...menu, video: menuVideo }} catalog={catalog} spaces={spaces} onClose={closeMenu} onChanged={onChanged} onOpen={onOpen} onVibe={onVibe} onNotice={(text, undoId) => setNotice({ text, undoId })} />}
     {notice && <div className="lv-toast lv-grid-toast" role="status">{notice.text}{notice.undoId && <button onClick={() => { const id = notice.undoId!; setNotice(null); void readJson(`/api/videos/${id}`, { method: "PATCH", body: JSON.stringify({ action: "unarchive" }) }).then(() => onChanged?.()); }}>Deshacer</button>}</div>}
   </>;
@@ -1687,7 +1766,7 @@ export function MosaicGrid({ videos, onOpen, selection, onToggleSelect, onSelect
 
 const SPACE_COLORS = ["#e75e3a", "#e0912f", "#d8b52b", "#8aa63a", "#3f9d6c", "#2f9c9c", "#3d86c6", "#5a6fd1", "#8560c9", "#c056a8", "#d9537a", "#24231f"];
 
-export function SaveSpaceModal({ query, onClose, onSaved }: { query: string; onClose: () => void; onSaved: (space: SmartSpace) => void }) {
+export function SaveSpaceModal({ query, videos = [], onClose, onSaved }: { query: string; videos?: AppVideo[]; onClose: () => void; onSaved: (space: SmartSpace) => void }) {
   const [step, setStep] = useState<"name" | "color">("name");
   const [name, setName] = useState("");
   const [terms, setTerms] = useState(() => libraryQueryTerms(query));
@@ -1695,7 +1774,28 @@ export function SaveSpaceModal({ query, onClose, onSaved }: { query: string; onC
   const [color, setColor] = useState(SPACE_COLORS[6]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const hasTerms = terms.length > 0 || Boolean(termDraft.trim());
+  // Al escribir el nombre («Ejercicios») se proponen etiquetas de tu biblioteca que le quedan, para la regla.
+  const [suggested, setSuggested] = useState<string[]>([]);
+  useEffect(() => {
+    const wanted = name.trim();
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      if (wanted.length < 3 || !videos.length) { setSuggested([]); return; }
+      const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
+      const counts = new Map<string, number>();
+      const stem = fold(wanted).replace(/(es|s)$/, "");
+      videos.forEach((video) => video.tags.forEach((tag) => { if (fold(tag.name).includes(stem) || stem.includes(fold(tag.name).replace(/(es|s)$/, ""))) counts.set(tag.name, (counts.get(tag.name) ?? 0) + 5); }));
+      void readJson<{ hits: Array<{ id: string }> }>(`/api/search/semantic?q=${encodeURIComponent(wanted)}`).then(({ hits }) => {
+        const byId = new Map(videos.map((video) => [video.id, video]));
+        hits.slice(0, 20).forEach((hit) => byId.get(hit.id)?.tags.forEach((tag) => counts.set(tag.name, (counts.get(tag.name) ?? 0) + 1)));
+      }).catch(() => undefined).finally(() => {
+        if (!alive) return;
+        setSuggested([...counts.entries()].filter(([, score]) => score >= 2).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([tag]) => tag));
+      });
+    }, 350);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [name, videos]);
+  const tagTerm = (tag: string) => `#${tag.trim().replace(/\s+/g, "-")}`;
   function addDraftTerms() {
     const added = libraryQueryTerms(termDraft);
     if (added.length) setTerms((current) => [...new Set([...current, ...added])]);
@@ -1710,20 +1810,24 @@ export function SaveSpaceModal({ query, onClose, onSaved }: { query: string; onC
     } catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo crear el espacio."); setStep("name"); }
     finally { setBusy(false); }
   }
+  const freeSuggestions = suggested.filter((tag) => !terms.includes(tagTerm(tag)));
   return <div className="lv-modal" role="dialog" aria-modal="true" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <div className="lv-space-modal">
       {step === "name" ? <>
         <span className="lv-space-mark" aria-hidden><i /><i /><i /><i /></span>
-        <h2>Nuevo espacio</h2>
+        <input className="lv-space-name lv-space-name-top" autoFocus value={name} maxLength={60} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && name.trim()) next(); }} placeholder="Nombre del espacio" aria-label="Nombre del espacio" />
         <p>Mete cosas a mano o, si le pones una regla, se llena sola con todo lo que coincida, ahora y en el futuro.</p>
+        {freeSuggestions.length > 0 && <div className="lv-space-suggest" aria-label="Etiquetas que le quedan">
+          <small>Le quedan estas etiquetas</small>
+          <div>{freeSuggestions.map((tag) => <button key={tag} type="button" onClick={() => setTerms((current) => [...new Set([...current, tagTerm(tag)])])}><Plus size={11} /> {tag}</button>)}</div>
+        </div>}
         <div className="lv-space-terms">
           {terms.map((term) => <span key={term}>{term}<button onClick={() => setTerms((current) => current.filter((item) => item !== term))} aria-label={`Quitar ${term}`}><X size={11} /></button></span>)}
-          <input autoFocus={!terms.length} value={termDraft} onChange={(event) => setTermDraft(event.target.value)} onBlur={addDraftTerms} onKeyDown={(event) => {
+          <input value={termDraft} onChange={(event) => setTermDraft(event.target.value)} onBlur={addDraftTerms} onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === ",") { event.preventDefault(); addDraftTerms(); }
             if (event.key === "Backspace" && !termDraft) setTerms((current) => current.slice(0, -1));
           }} placeholder={terms.length ? "Añadir otro término…" : "Regla opcional: #etiqueta, tipo:imagen, nubes…"} />
         </div>
-        <input className="lv-space-name" autoFocus={terms.length > 0} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && name.trim()) next(); }} placeholder="Nombre del espacio" />
         {error && <p className="lv-error">{error}</p>}
         <div className="lv-space-actions"><button onClick={onClose}>Cancelar</button><button className="primary" disabled={!name.trim()} onClick={next}>Siguiente paso</button></div>
       </> : <>
@@ -1741,7 +1845,8 @@ export function SaveSpaceModal({ query, onClose, onSaved }: { query: string; onC
 
 export function spaceVideos(space: SmartSpace, videos: AppVideo[], tags: LibraryTag[]) {
   const manual = new Set(space.itemIds);
-  return videos.filter((video) => manual.has(video.id) || spaceQueryMatches(space.query, video, tags));
+  const excluded = new Set(space.excludedIds ?? []);
+  return videos.filter((video) => manual.has(video.id) || (!excluded.has(video.id) && spaceQueryMatches(space.query, video, tags)));
 }
 
 export function SpacesWorkspace({ spaces, videos, tags, onOpenSpace, onChanged, onChat, onOpenSource }: {
@@ -1784,7 +1889,7 @@ export function SpacesWorkspace({ spaces, videos, tags, onOpenSpace, onChanged, 
     {error && <p className="lv-error">{error}</p>}
     {docSpace && <SpaceDocumentModal spaceId={docSpace.id} spaceName={docSpace.name} onClose={() => setDocSpace(null)} onSaved={() => void onChanged()} />}
     {timelineSpace && <TimelineModal title={timelineSpace.name} videos={spaceVideos(timelineSpace, videos, tags)} onClose={() => setTimelineSpace(null)} onOpen={(id) => { setTimelineSpace(null); onOpenSource?.(id); }} />}
-    {creating && <SaveSpaceModal query="" onClose={() => setCreating(false)} onSaved={(space) => { setCreating(false); void onChanged().then(() => onOpenSpace(space.id)); }} />}
+    {creating && <SaveSpaceModal query="" videos={videos} onClose={() => setCreating(false)} onSaved={(space) => { setCreating(false); void onChanged().then(() => onOpenSpace(space.id)); }} />}
   </main>;
 }
 
@@ -1853,7 +1958,7 @@ export function SerendipityWorkspace({ videos, catalog, collections, spaces, onS
   collections?: LibraryCollection[];
   spaces?: SmartSpace[];
   onSearch?: (query: string) => void;
-  onVibe?: (video: AppVideo) => void;
+  onVibe?: (video: AppVideo, kind?: "look" | "meaning") => void;
   onChanged: () => Promise<void>;
   onExit: () => void;
   onOpenFull?: (id: string) => void;
@@ -1982,6 +2087,20 @@ function TemplateCard({ template }: { template: SummaryTemplate }) {
 
 // TikTok dentro de LUMINA, como mymind: portada vertical con ▶; al pulsar, el reproductor oficial de TikTok.
 const tiktokId = (url: string) => isTikTokUrl(url) ? url.match(/\/video\/(\d{8,})/)?.[1] ?? null : null;
+// Junto a la fuente (video de YouTube, tuit, hilo de Reddit): abrir el original y copiar el enlace.
+// Así no ocupan sitio en la columna de la derecha.
+function SourceLinks({ url, icon, label, layout = "row" }: { url: string; icon: React.ReactNode; label: string; layout?: "row" | "column" }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => { void navigator.clipboard.writeText(url).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }); };
+  return <span className={`lv-source-links ${layout}`}>
+    <a href={url} target="_blank" rel="noreferrer" title={label} aria-label={label}>{icon}</a>
+    <button type="button" onClick={copy} title={copied ? "Enlace copiado" : "Copiar enlace"} aria-label="Copiar enlace">{copied ? <Check size={16} /> : <Link2 size={16} />}</button>
+  </span>;
+}
+function VideoLinkTools({ url }: { url: string }) {
+  return <div className="lv-video-tools"><SourceLinks url={url} icon={<YouTubeIcon size={18} />} label="Ver en YouTube" /></div>;
+}
+
 function TikTokPlayer({ id, cover, url }: { id: string; cover: string; url: string }) {
   // ¿Está la copia del video en el Mac? Si está: ▶ la reproduce aquí y al lado salen TikTok y copiar enlace.
   // Si no: ▶ lleva a TikTok.

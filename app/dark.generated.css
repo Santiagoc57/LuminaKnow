@@ -1035,6 +1035,26 @@ html[data-theme="dark"] .lv-selection-bar .lv-untag-row button { color: hsl(36 6
 html[data-theme="dark"] .lv-drag-dock small { color: hsl(37 9% 78%); }
 html[data-theme="dark"] .lv-drag-dock button { background: rgba(32, 31, 29, .06); border-color: rgba(255, 255, 255, 0.14); }
 html[data-theme="dark"] .lv-tile-kind.kind-youtube { background: hsl(0 0% 20%) !important; }
+html[data-theme="dark"] .lv-tile-menu kbd { background: hsl(43 4% 16%); color: hsl(39 6% 71%); }
+html[data-theme="dark"] .lv-tagmore-bar button, html[data-theme="dark"] .lv-folder-chips .lv-organize-chip { background: hsl(20 18% 18%); }
+html[data-theme="dark"] .lv-tagmore-bar button:hover, html[data-theme="dark"] .lv-folder-chips .lv-organize-chip:hover { background: hsl(19 18% 17%); }
+html[data-theme="dark"] .lv-tagmore { background: hsl(0 0% 20%); }
+html[data-theme="dark"] .lv-tagmore > header > button { background: hsl(40 4% 17%); color: hsl(37 6% 59%); }
+html[data-theme="dark"] .lv-tagmore-list button:hover { background: hsl(40 5% 17%); }
+html[data-theme="dark"] .lv-tagmore-thumb { background: hsl(40 4% 15%); }
+html[data-theme="dark"] .lv-tagmore > footer button { background: hsl(0 0% 20%); }
+html[data-theme="dark"] .lv-organize-group h3 { color: hsl(37 6% 59%); }
+html[data-theme="dark"] .lv-organize-group h3 small { color: hsl(37 6% 78%); }
+html[data-theme="dark"] .lv-video-tools a, html[data-theme="dark"] .lv-video-tools button { background: hsl(0 0% 20%); }
+html[data-theme="dark"] .lv-video-tools a:hover, html[data-theme="dark"] .lv-video-tools button:hover { background: hsl(37 5% 17%); }
+html[data-theme="dark"] .lv-source-links a, html[data-theme="dark"] .lv-source-links button { background: hsl(0 0% 20%); }
+html[data-theme="dark"] .lv-source-links a:hover, html[data-theme="dark"] .lv-source-links button:hover { background: hsl(37 5% 17%); }
+html[data-theme="dark"] .lv-x-mark { color: hsl(0 0% 88%); }
+html[data-theme="dark"] .lv-template h5 { color: hsl(39 6% 71%); }
+html[data-theme="dark"] .lv-template-items span { color: hsl(37 6% 59%); }
+html[data-theme="dark"] .lv-space-suggest small { color: hsl(39 6% 71%); }
+html[data-theme="dark"] .lv-space-suggest button { background: hsl(20 18% 18%); }
+html[data-theme="dark"] .lv-space-suggest button:hover { background: hsl(19 18% 17%); }
 
 /* «ESC para cerrar» va sobre el fondo oscuro del modal: blanco también en modo oscuro. */
 html[data-theme="dark"] .lv-modal-esc { color: rgba(255,255,255,.82); }

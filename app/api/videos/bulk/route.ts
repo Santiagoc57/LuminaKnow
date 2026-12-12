@@ -47,14 +47,28 @@ export async function POST(request: Request) {
       if (tagCount !== tagIds.length) throw new Error("Una de las etiquetas ya no existe.");
     }
 
-    if (body.action === "add_space" && (!body.spaceId || !db.prepare("SELECT 1 FROM smart_spaces WHERE id = ?").get(body.spaceId))) throw new Error("Elige un espacio válido.");
+    // Los espacios viven ahora en la tabla de colecciones (ver lib/spaces.ts).
+    if (body.action === "add_space" && (!body.spaceId || !db.prepare("SELECT 1 FROM collections WHERE id = ?").get(body.spaceId))) throw new Error("Elige un espacio válido.");
 
+    const ruleOf = new Map<string, boolean>();
+    const hasRule = (collectionId?: string) => {
+      if (!collectionId) return false;
+      if (!ruleOf.has(collectionId)) ruleOf.set(collectionId, Boolean((db.prepare("SELECT query FROM collections WHERE id = ?").get(collectionId) as { query?: string } | undefined)?.query?.trim()));
+      return ruleOf.get(collectionId)!;
+    };
     const now = new Date().toISOString();
     const jobs: Array<{ id: string; videoId: string; kind: "metadata" | "x-metadata" | "x-thread" | "reddit-thread" | "web-article" | "pdf" }> = [];
     db.transaction(() => {
       for (const video of existing) {
-        if (body.action === "add_collection") db.prepare("INSERT OR IGNORE INTO video_collections(video_id, collection_id) VALUES(?, ?)").run(video.id, body.collectionId);
-        if (body.action === "remove_collection") db.prepare("DELETE FROM video_collections WHERE video_id = ? AND collection_id = ?").run(video.id, body.collectionId);
+        if (body.action === "add_collection") {
+          db.prepare("INSERT OR IGNORE INTO video_collections(video_id, collection_id) VALUES(?, ?)").run(video.id, body.collectionId);
+          db.prepare("DELETE FROM collection_exclusions WHERE video_id = ? AND collection_id = ?").run(video.id, body.collectionId);
+        }
+        if (body.action === "remove_collection") {
+          db.prepare("DELETE FROM video_collections WHERE video_id = ? AND collection_id = ?").run(video.id, body.collectionId);
+          // Si el espacio tiene regla, sacarla a mano la deja fuera aunque la regla la incluya.
+          if (hasRule(body.collectionId)) db.prepare("INSERT OR IGNORE INTO collection_exclusions(video_id, collection_id) VALUES(?, ?)").run(video.id, body.collectionId);
+        }
         if (body.action === "move_collection") {
           db.prepare("INSERT OR IGNORE INTO video_collections(video_id, collection_id) VALUES(?, ?)").run(video.id, body.collectionId);
           if (body.fromCollectionId) db.prepare("DELETE FROM video_collections WHERE video_id = ? AND collection_id = ?").run(video.id, body.fromCollectionId);
@@ -75,7 +89,10 @@ export async function POST(request: Request) {
           jobs.push({ id: jobId, videoId: video.id, kind });
         }
         if (body.action === "archive") db.prepare("UPDATE videos SET archived_at = ?, resurfaced_at = ?, top_position = NULL WHERE id = ?").run(now, now, video.id);
-        if (body.action === "add_space") db.prepare("INSERT OR IGNORE INTO space_items(space_id, video_id, added_at) VALUES(?, ?, ?)").run(body.spaceId, video.id, now);
+        if (body.action === "add_space") {
+          db.prepare("INSERT OR IGNORE INTO video_collections(video_id, collection_id) VALUES(?, ?)").run(video.id, body.spaceId);
+          db.prepare("DELETE FROM collection_exclusions WHERE video_id = ? AND collection_id = ?").run(video.id, body.spaceId);
+        }
         if (body.action === "delete") { deleteMediaForVideo(video.id); deleteSourceEverywhere(video.id); }
       }
     })();

@@ -117,7 +117,8 @@
     const photos = [...new Set(own(article, '[data-testid="tweetPhoto"] img, img[src*="pbs.twimg.com/media"]').map((image) => httpUrl(image.currentSrc || image.src)).filter(Boolean))];
     const video = own(article, "video")[0];
     const poster = httpUrl(video?.getAttribute("poster") || "");
-    const textBox = own(article, '[data-testid="tweetText"]')[0] || own(article, "div[lang][dir=auto]")[0];
+    // El primer bloque con texto de verdad (cuando X traduce el post, el original y la traducción van en bloques distintos).
+    const textBox = [...own(article, '[data-testid="tweetText"]'), ...own(article, "div[lang]")].find((box) => clean(box.innerText || "").length > 0);
     const avatar = article.querySelector('[data-testid="Tweet-User-Avatar"] img, .x-avatar img, img[src*="profile_images"]');
     return {
       externalId: (url.match(/status\/(\d+)/) || [])[1] || "",
@@ -130,6 +131,8 @@
       previewUrl: photos[0] || poster,
       photos,
       depth: 0,
+      // Post largo cortado en la lista («Mostrar más»): el texto completo solo está en la página del post.
+      truncated: Boolean(own(article, '[data-testid="tweet-text-show-more-link"]').length || own(article, 'a[href*="/status/"], button, span[role="button"]').some((element) => /^(mostrar más|show more|ver más)$/i.test((element.innerText || "").trim()))),
     };
   }
 

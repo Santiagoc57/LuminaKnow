@@ -35,6 +35,13 @@
     }
     return svg;
   }
+  function trashIcon() {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2"); svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
+    for (const d of ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"]) { const path = document.createElementNS("http://www.w3.org/2000/svg", "path"); path.setAttribute("d", d); svg.append(path); }
+    return svg;
+  }
   function textNode(tag, text, className) { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; return node; }
 
   // Todo lo que dibuja la extensión vive en un Shadow DOM: la página no puede romper sus estilos ni leerlo.
@@ -111,6 +118,14 @@
     .dlg-head svg { width: 22px; height: 22px; flex: none; }
     .dlg-head strong { flex: 1; font-size: 14.5px; }
     .dlg-head button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #f2eee8; color: #6d655d; font-size: 16px; cursor: pointer; }
+    .dlg-head .dlg-trash { display: grid; place-items: center; padding: 0; }
+    .dlg-head .dlg-trash svg { width: 15px; height: 15px; }
+    .dlg-head .dlg-trash:hover { background: #fbe3dc; color: #c2482a; }
+    .dlg-head .dlg-trash.confirm { width: auto; padding: 0 12px; border-radius: 99px; background: #c2482a; color: #fff; font-size: 12.5px; font-weight: 700; }
+    .dlg-site { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .dlg-propose { border: 0; background: none; padding: 0; color: #e75e3a; font: 600 11.5px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer; white-space: nowrap; }
+    .dlg-propose:hover { text-decoration: underline; }
+    .dlg-propose:disabled { opacity: .6; cursor: progress; text-decoration: none; }
     .dlg-body { flex: 1; overflow-y: auto; padding: 6px 18px 14px; display: grid; gap: 14px; }
     .dlg-preview { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: #f5f1eb; }
     .dlg-preview.no-image { grid-template-columns: 1fr; }
@@ -461,6 +476,10 @@
       header.querySelector("span").textContent = "No se pudo guardar";
       detail.className = "detail error";
       detail.textContent = result.error;
+    } else if (result?.notice) {
+      header.querySelector("span").textContent = "Lúmina";
+      detail.className = "detail";
+      detail.textContent = result.notice;
     } else {
       header.querySelector("span").textContent = result.duplicate ? "Ya estaba en Lúmina" : "Guardado en Lúmina";
       detail.className = "detail";
@@ -811,7 +830,26 @@
     const close = textNode("button", "×");
     close.title = "Cerrar (Esc)";
     close.addEventListener("click", closeDialog);
-    head.append(mark(), textNode("strong", state.existing ? "Ya está en tu Lúmina" : "Guardar en Lúmina"), close);
+    head.append(mark(), textNode("strong", state.existing ? "Ya está en tu Lúmina" : "Guardar en Lúmina"));
+    // Ya guardado: una caneca para quitarlo de Lúmina (va a Archivados; se puede restaurar desde la app).
+    if (state.existing) {
+      const trash = document.createElement("button");
+      trash.type = "button";
+      trash.className = `dlg-trash${state.confirmDelete ? " confirm" : ""}`;
+      trash.title = state.confirmDelete ? "Pulsa otra vez para borrarlo" : "Borrar de Lúmina";
+      trash.setAttribute("aria-label", trash.title);
+      if (state.confirmDelete) trash.textContent = "¿Borrar?";
+      else trash.append(trashIcon());
+      trash.addEventListener("click", async () => {
+        if (!state.confirmDelete) { state.confirmDelete = true; renderDialog(); return; }
+        const reply = await send({ type: "LUMINA_ARCHIVE", id: state.existing.id }).catch((error) => ({ error: error?.message }));
+        if (reply?.error) { state.confirmDelete = false; state.error = reply.error; renderDialog(); return; }
+        closeDialog();
+        showToast({ notice: "Borrado de tu Lúmina. Está en Archivados por si lo necesitas." });
+      });
+      head.append(trash);
+    }
+    head.append(close);
     const body = document.createElement("div");
     body.className = "dlg-body";
 
@@ -826,7 +864,27 @@
     titleInput.placeholder = "Título";
     titleInput.title = "Puedes cambiar el título";
     titleInput.addEventListener("input", () => { state.title = titleInput.value; state.titleEdited = true; });
-    copy.append(textNode("small", state.loading ? "Pensando un título…" : state.metadata.siteName || location.hostname.replace(/^www\./, "")), titleInput);
+    const siteLine = document.createElement("div");
+    siteLine.className = "dlg-site";
+    siteLine.append(textNode("small", state.loading ? "Pensando un título…" : state.metadata.siteName || location.hostname.replace(/^www\./, "")));
+    if (!state.loading) {
+      const propose = textNode("button", state.proposing ? "Pensando…" : "✦ Proponer título", "dlg-propose");
+      propose.type = "button";
+      propose.disabled = Boolean(state.proposing);
+      propose.title = "La IA propone un título según para qué sirve esto";
+      propose.addEventListener("click", async () => {
+        state.proposing = true; renderDialog();
+        const item = state.item;
+        const reply = await send({ type: "LUMINA_PROPOSE_TITLE", id: state.existing?.id || "", url: item?.url || state.metadata.url || location.href, title: state.title, text: item ? item.text : pageText(), author: item?.author || "" }).catch((error) => ({ error: error?.message }));
+        if (!dialogState) return;
+        state.proposing = false;
+        if (reply?.title) { state.title = reply.title; state.titleEdited = true; }
+        else if (reply?.error) state.error = reply.error;
+        renderDialog();
+      });
+      siteLine.append(propose);
+    }
+    copy.append(siteLine, titleInput);
     preview.append(copy);
     body.append(preview);
 

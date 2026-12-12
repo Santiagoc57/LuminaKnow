@@ -201,8 +201,20 @@ async function runLocalItemsJob(jobId: string, videoId: string) {
   const db = getDb();
   const video = db.prepare("SELECT title, channel, description, source_type AS sourceType FROM videos WHERE id = ?").get(videoId) as { title: string; channel: string; description: string; sourceType: SourceType } | undefined;
   if (!video) return;
-  const items = db.prepare("SELECT text FROM source_items WHERE video_id = ? ORDER BY ordinal").all(videoId) as Array<{ text: string }>;
+  let items = db.prepare("SELECT text FROM source_items WHERE video_id = ? ORDER BY ordinal").all(videoId) as Array<{ text: string }>;
   updateJob(jobId, "running");
+  // A veces la extensión no logra leer el texto del post en X (por ejemplo, cuando X lo muestra traducido)
+  // y solo llega la imagen o el video. Entonces se pide el texto público a X para no titular solo por la imagen.
+  if (video.sourceType === "x" && !(items[0]?.text || "").trim()) {
+    try {
+      const { url } = db.prepare("SELECT url FROM videos WHERE id = ?").get(videoId) as { url: string };
+      const post = await extractXPost(url);
+      db.prepare("UPDATE source_items SET text = ? WHERE video_id = ? AND ordinal = 0").run(post.description, videoId);
+      db.prepare("UPDATE videos SET description = CASE WHEN trim(description) = '' THEN ? ELSE description END, source_published_at = CASE WHEN COALESCE(source_published_at, '') = '' THEN ? ELSE source_published_at END WHERE id = ?").run(post.description, post.publishedAt, videoId);
+      video.description ||= post.description;
+      items = db.prepare("SELECT text FROM source_items WHERE video_id = ? ORDER BY ordinal").all(videoId) as Array<{ text: string }>;
+    } catch { /* sin texto público: se sigue con lo que llegó */ }
+  }
   updateVideo(videoId, "indexing", { error: "", transcript_source: video.sourceType === "x" ? "x-thread-public" : "browser-extension" });
   const cues = items.map((item, index) => ({ startSeconds: index, endSeconds: index, text: item.text })).filter((item) => item.text.trim());
   await analyze(videoId, cues, video, video.sourceType);
