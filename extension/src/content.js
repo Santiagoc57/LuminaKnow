@@ -35,6 +35,15 @@
     }
     return svg;
   }
+  // La varita mágica de LUMINA (como en la app): proponer título.
+  function wandIcon() {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2"); svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round"); svg.setAttribute("aria-hidden", "true");
+    for (const d of ["m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72", "m14 7 3 3", "M5 6v4", "M19 14v4", "M10 2v2", "M7 8H3", "M21 16h-4", "M11 3H9"]) {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path"); path.setAttribute("d", d); svg.append(path);
+    }
+    return svg;
+  }
   function trashIcon() {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
@@ -123,9 +132,13 @@
     .dlg-head .dlg-trash:hover { background: #fbe3dc; color: #c2482a; }
     .dlg-head .dlg-trash.confirm { width: auto; padding: 0 12px; border-radius: 99px; background: #c2482a; color: #fff; font-size: 12.5px; font-weight: 700; }
     .dlg-site { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .dlg-propose { border: 0; background: none; padding: 0; color: #e75e3a; font: 600 11.5px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer; white-space: nowrap; }
-    .dlg-propose:hover { text-decoration: underline; }
-    .dlg-propose:disabled { opacity: .6; cursor: progress; text-decoration: none; }
+    .dlg-propose { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; padding: 0; color: #e75e3a; cursor: pointer; }
+    .dlg-propose:hover { background: #fdeee8; }
+    .dlg-propose svg { width: 14px; height: 14px; }
+    .dlg-propose:disabled { cursor: progress; }
+    .dlg-propose.busy svg { animation: dlg-spin 1s linear infinite; }
+    @keyframes dlg-spin { to { transform: rotate(360deg); } }
+    .dlg-offline { margin: 0; padding: 8px 10px; border-radius: 8px; background: #f4f1ec; color: #6f6a62; font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     .dlg-body { flex: 1; overflow-y: auto; padding: 6px 18px 14px; display: grid; gap: 14px; }
     .dlg-preview { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: #f5f1eb; }
     .dlg-preview.no-image { grid-template-columns: 1fr; }
@@ -809,6 +822,7 @@
       dialogState = null;
       return openSaveDialog(target);
     }
+    dialogState.offline = Boolean(context.offline);
     Object.assign(dialogState, { metadata: context.metadata || metadata, catalog: context.catalog || [], suggested: context.suggested || [], existing: context.existing, analyze: context.defaultMode !== "save", boards: (boards?.boards || []).slice(0, 30), recentIds: boards?.recentIds || [], suggestedSpace: context.suggestedSpace || null, similar: context.similar || [] });
     // Título: el que ya tiene en Lúmina o el que propone la IA (las webs y los tweets no traen uno útil). Editable.
     if (!dialogState.titleEdited) dialogState.title = context.existing?.title || context.suggestedTitle || dialogState.title;
@@ -867,11 +881,14 @@
     const siteLine = document.createElement("div");
     siteLine.className = "dlg-site";
     siteLine.append(textNode("small", state.loading ? "Pensando un título…" : state.metadata.siteName || location.hostname.replace(/^www\./, "")));
-    if (!state.loading) {
-      const propose = textNode("button", state.proposing ? "Pensando…" : "✦ Proponer título", "dlg-propose");
+    if (!state.loading && !state.offline) {
+      const propose = document.createElement("button");
+      propose.className = `dlg-propose${state.proposing ? " busy" : ""}`;
+      propose.append(wandIcon());
       propose.type = "button";
       propose.disabled = Boolean(state.proposing);
-      propose.title = "La IA propone un título según para qué sirve esto";
+      propose.title = "Proponer título: la IA lo ajusta a para qué sirve esto";
+      propose.setAttribute("aria-label", "Proponer título");
       propose.addEventListener("click", async () => {
         state.proposing = true; renderDialog();
         const item = state.item;
@@ -889,6 +906,7 @@
     body.append(preview);
 
     if (state.error) body.append(textNode("p", state.error, "dlg-error"));
+    else if (state.offline) body.append(textNode("p", "Lúmina no está abierta: se guarda aquí y se enviará sola cuando la abras.", "dlg-offline"));
     // Etiquetas
     const tagsSection = document.createElement("section");
     if (state.existing) {

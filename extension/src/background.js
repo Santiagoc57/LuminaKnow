@@ -63,23 +63,107 @@ async function connectWithApproval() {
 async function request(path, body, retried = false) {
   const config = await settings();
   if (!config.token) { if (retried) throw new Error("Falta conectar la extensión con LUMINA."); await connectWithApproval(); return request(path, body, true); }
-  const response = await fetch(`${config.serverUrl}${path}`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${config.token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  let response;
+  try {
+    response = await fetch(`${config.serverUrl}${path}`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${config.token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  } catch {
+    throw offlineError();
+  }
+  if ([502, 503, 504].includes(response.status)) throw offlineError();
   const payload = await response.json().catch(() => ({}));
   if (response.status === 401 && !retried) { await extensionApi.storage.local.set({ token: "" }); await connectWithApproval(); return request(path, body, true); }
   if (!response.ok) throw new Error(payload.error || "Lúmina no respondió.");
   return payload;
 }
 
+function offlineError() {
+  const error = new Error("Lúmina no está abierta.");
+  error.offline = true;
+  return error;
+}
+
+// ---- Cola sin conexión ----
+// Como en el celular: si Lúmina (el Mac) no responde, lo guardado espera aquí y se envía solo cuando vuelve.
+const OFFLINE_NOTICE = "Guardado sin conexión. Se enviará a tu Lúmina en cuanto esté abierta.";
+async function pendingSaves() {
+  const { pendingSaves: list = [] } = await extensionApi.storage.local.get("pendingSaves");
+  return Array.isArray(list) ? list : [];
+}
+async function writePending(list) {
+  await extensionApi.storage.local.set({ pendingSaves: list });
+  await showPendingBadge();
+}
+async function enqueueSave(path, body, title) {
+  const entry = { id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, path, body, title: title || "", extras: {}, attempts: 0, at: Date.now() };
+  await writePending([...(await pendingSaves()), entry]);
+  return entry.id;
+}
+async function updatePending(id, extras) {
+  const list = await pendingSaves();
+  await writePending(list.map((entry) => entry.id === id ? { ...entry, extras: { ...entry.extras, ...extras } } : entry));
+}
+// Envía a Lúmina o, si no está, lo deja en la cola.
+async function sendOrQueue(path, body, title) {
+  try {
+    return await request(path, body);
+  } catch (error) {
+    if (!error?.offline) throw error;
+    const queueId = await enqueueSave(path, body, title);
+    return { queued: true, queueId, title, tags: [], notice: OFFLINE_NOTICE };
+  }
+}
+let flushing = false;
+let lastFlush = 0;
+async function flushPending(force = false) {
+  if (flushing || (!force && Date.now() - lastFlush < 30_000)) return;
+  if (!(await pendingSaves()).length) return;
+  flushing = true;
+  lastFlush = Date.now();
+  try {
+    const config = await settings();
+    if (!config.token) return;
+    const ping = await fetch(`${config.serverUrl}/api/extension/ping`, { headers: { Authorization: `Bearer ${config.token}` } }).catch(() => null);
+    if (!ping?.ok) return;
+    for (const entry of await pendingSaves()) {
+      try {
+        const result = await request(entry.path, entry.body);
+        const { title, shot, boardId, note } = entry.extras || {};
+        if (result?.id) {
+          if (title) await request("/api/extension/update", { id: result.id, title }).catch(() => {});
+          if (shot) await request("/api/extension/cover", { id: result.id, imageBase64: shot, onlyIfMissing: Boolean(result.duplicate) }).catch(() => {});
+          if (boardId) await collect(result.id, boardId).catch(() => {});
+          if (note) await request("/api/extension/note", { id: result.id, note }).catch(() => {});
+        }
+        await writePending((await pendingSaves()).filter((item) => item.id !== entry.id));
+      } catch (error) {
+        if (error?.offline) break;
+        // Algo que Lúmina rechaza (p. ej. un enlace roto): se reintenta unas veces y luego se descarta.
+        const list = await pendingSaves();
+        await writePending(list.flatMap((item) => item.id !== entry.id ? [item] : item.attempts >= 4 ? [] : [{ ...item, attempts: item.attempts + 1 }]));
+      }
+    }
+  } finally {
+    flushing = false;
+    await showPendingBadge();
+  }
+}
+async function showPendingBadge() {
+  const count = (await pendingSaves()).length;
+  await extensionApi.action.setBadgeBackgroundColor({ color: "#8a857c" });
+  await extensionApi.action.setBadgeText({ text: count ? String(count) : "" });
+  await extensionApi.action.setTitle({ title: count ? `Guardar en Lúmina · ${count} ${count === 1 ? "guardado espera" : "guardados esperan"} a que Lúmina esté abierta` : "Guardar en Lúmina" });
+}
+
 async function showSaved() {
   await extensionApi.action.setBadgeBackgroundColor({ color: "#e75e3a" });
   await extensionApi.action.setBadgeText({ text: "✓" });
-  setTimeout(() => extensionApi.action.setBadgeText({ text: "" }), 1800);
+  setTimeout(() => void showPendingBadge(), 1800);
 }
 
 async function showFailure() {
   await extensionApi.action.setBadgeBackgroundColor({ color: "#b23a1d" });
   await extensionApi.action.setBadgeText({ text: "!" });
-  setTimeout(() => extensionApi.action.setBadgeText({ text: "" }), 4000);
+  setTimeout(() => void showPendingBadge(), 4000);
 }
 
 function quietly(task) {
@@ -130,7 +214,8 @@ async function captureStructured(data, options = {}) {
   const config = await settings();
   const tags = options.tags || globalThis.LuminaShared.proposeTags({ url: data.url, title: data.parentTitle || data.title, description: data.description });
   const analyze = options.mode ? options.mode === "process" : config.defaultMode !== "save";
-  const result = await request("/api/extension/structured", { ...data, tagCatalogKeys: tags.map((tag) => tag.key), analyze, clip: options.clip || "" });
+  const result = await sendOrQueue("/api/extension/structured", { ...data, tagCatalogKeys: tags.map((tag) => tag.key), analyze, clip: options.clip || "" }, data.title);
+  if (result.queued) { await showPendingBadge(); return result; }
   await remember(result, data.title);
   // El aviso muestra las etiquetas reales de LUMINA (las propuestas locales son solo una pista para el servidor).
   return { ...result, title: data.title, tags: result.tags || [], askNote: config.askNote };
@@ -139,7 +224,8 @@ async function captureStructured(data, options = {}) {
 async function capture(metadata, mode, options = {}) {
   const config = await settings();
   const tags = options.tags || globalThis.LuminaShared.proposeTags(metadata);
-  const result = await request("/api/extension/capture", { ...metadata, tagCatalogKeys: tags.map((tag) => tag.key), mode: mode || config.defaultMode, clip: options.clip || "" });
+  const result = await sendOrQueue("/api/extension/capture", { ...metadata, tagCatalogKeys: tags.map((tag) => tag.key), mode: mode || config.defaultMode, clip: options.clip || "" }, metadata.title);
+  if (result.queued) { await showPendingBadge(); return result; }
   await remember(result, metadata.title);
   return { ...result, title: metadata.title, tags: result.tags || [], askNote: config.askNote };
 }
@@ -277,7 +363,13 @@ async function openDialog(tab) {
 }
 extensionApi.action.onClicked.addListener((tab) => { if (tab?.id) void openDialog(tab); });
 // El panel clásico de respaldo solo vale para esa página: al navegar, el icono vuelve a abrir el diálogo.
-extensionApi.tabs.onUpdated.addListener((tabId, change) => { if (change.status === "loading") extensionApi.action.setPopup({ tabId, popup: "" }).catch?.(() => {}); });
+extensionApi.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.status === "loading") extensionApi.action.setPopup({ tabId, popup: "" }).catch?.(() => {});
+  // Al navegar se revisa (como mucho cada 30 s) si Lúmina ya volvió para enviar lo pendiente.
+  if (change.status === "complete") void flushPending();
+});
+extensionApi.runtime.onStartup?.addListener(() => void flushPending(true));
+void flushPending(true);
 
 async function dialogContext(tab, pageText, item) {
   const config = await settings();
@@ -285,6 +377,15 @@ async function dialogContext(tab, pageText, item) {
   // Código vencido o revocado: se borra y la ventanita ofrece conectarse con un clic.
   const ping = await fetch(`${config.serverUrl}/api/extension/ping`, { headers: { Authorization: `Bearer ${config.token}` } }).catch(() => null);
   if (ping?.status === 401) { await extensionApi.storage.local.set({ token: "" }); return { connected: false }; }
+  // Lúmina cerrada: el diálogo deja guardar igual (va a la cola) con lo que se lee de la página.
+  if (!ping || [502, 503, 504].includes(ping.status)) {
+    if (item?.url) return { connected: true, offline: true, metadata: { url: item.url, title: item.title, description: "", imageUrl: item.imageUrl || "", siteName: item.siteName || "", author: item.author || "" } };
+    const metadata = await collectTabMetadata(tab);
+    const structured = await readStructured(tab);
+    if (structured?.title) metadata.title = structured.title;
+    return { connected: true, offline: true, metadata };
+  }
+  void flushPending(true);
   // Abierto desde un botón (un tweet, un video, una imagen): se sugiere para ese elemento, no para la página.
   if (item?.url) {
     const metadata = { url: item.url, title: item.title, description: "", imageUrl: item.imageUrl || "", siteName: item.siteName || "", author: item.author || "" };
@@ -315,11 +416,17 @@ async function dialogSave(tab, message) {
   // La captura se toma primero (el diálogo ya se escondió) y se adjunta al guardar.
   const shot = await pageScreenshot(tab);
   let result = await captureTab(tab, { mode, tags });
+  if (result?.queued) return finishDialogSave(result, { ...message, shot });
   await attachScreenshot(result, shot);
   return finishDialogSave(result, message);
 }
 
 async function finishDialogSave(result, message) {
+  // En la cola: el título, el espacio y la nota viajan con lo guardado.
+  if (result?.queued) {
+    await updatePending(result.queueId, { title: message.title || "", boardId: message.boardId || "", note: message.note || "", ...(message.shot ? { shot: message.shot } : {}) });
+    return result;
+  }
   // Título escrito por ti en el diálogo: se respeta (la IA no lo cambia al analizar).
   if (message.title && result?.id) await request("/api/extension/update", { id: result.id, title: message.title });
   if (message.boardId && result?.id) result = await intoBoard(Promise.resolve(result), message.boardId);
