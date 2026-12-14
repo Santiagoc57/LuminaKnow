@@ -3306,8 +3306,11 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 :root[data-theme="dark"] .lv-tagmore > header > button, :root[data-theme="dark"] .lv-tagmore > footer button:not(.primary) { background: #2a2825; border-color: #3a3732; color: #ddd; }
 :root[data-theme="dark"] .lv-tagmore-bar button, :root[data-theme="dark"] .lv-folder-chips .lv-organize-chip { background: rgba(231,94,58,.12); }
 :root[data-theme="dark"] .lv-tile-menu kbd { background: #2c2a26; color: #a59e93; }
-.lv-retitle.lv-propose-title { font-weight: 600; color: var(--accent, #e75e3a); }
-.lv-retitle.lv-propose-title:hover { text-decoration: underline; }
+.lv-title-row { display: flex; align-items: flex-start; gap: 8px; }
+.lv-title-row > strong { flex: 1; min-width: 0; }
+.lv-propose-wand { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-top: -1px; border: 0; border-radius: 50%; background: var(--accent, #e75e3a); color: #fff; cursor: pointer; box-shadow: 0 2px 6px rgba(231, 94, 58, .3); transition: transform .15s ease, filter .15s ease; }
+.lv-propose-wand:hover { transform: scale(1.08); filter: brightness(1.05); }
+.lv-propose-wand:disabled { opacity: .7; cursor: default; transform: none; }
 
 /* TikTok: el video ocupa todo el alto disponible (el resto del espacio blanco). */
 .lv-audio:has(.lv-tiktok-wrap) { padding-top: 24px; padding-bottom: 24px; }

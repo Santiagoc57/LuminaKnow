@@ -1023,8 +1023,8 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
   if (chatMode && !isPalette && !isImage) return <aside className="lv-insight chat"><GhostSection {...ghostProps} />{footer}</aside>;
   return <aside className="lv-insight">
     <header>
-      <strong>{video.title}</strong>
-      <small title={`Guardado el ${new Date(video.createdAt).toLocaleDateString("es")}`}>{savedAgo(video.createdAt)}{!video.url.startsWith("local://") && !linksBesidePlayer && <> · <a href={video.url} target="_blank" rel="noreferrer">{sourceHost(video)}</a></>}{!isNote && !isPalette && <> · <button className="lv-retitle lv-propose-title" disabled={busy} onClick={() => void patch("retitle")} title="La IA propone un título según para qué sirve esto"><WandSparkles size={12} className={busy ? "spin" : ""} /> Proponer título</button></>}</small>
+      <div className="lv-title-row"><strong>{video.title}</strong>{!isNote && !isPalette && <button className="lv-propose-wand" disabled={busy} onClick={() => void patch("retitle")} title="Proponer título: la IA propone uno según para qué sirve esto" aria-label="Proponer título"><WandSparkles size={14} className={busy ? "spin" : ""} /></button>}</div>
+      <small title={`Guardado el ${new Date(video.createdAt).toLocaleDateString("es")}`}>{savedAgo(video.createdAt)}{!video.url.startsWith("local://") && !linksBesidePlayer && <> · <a href={video.url} target="_blank" rel="noreferrer">{sourceHost(video)}</a></>}</small>
     </header>
     {isImage ? <ImageSummary video={video} busy={busy} onRegenerate={() => void patch("retry")} /> : isNote || isPalette ? null : summary ? <section className={`lv-tldr ${expanded ? "open" : ""}`}>
       <div className="lv-tldr-head"><button onClick={() => setExpanded((current) => !current)} aria-expanded={expanded}><span><Sparkles size={13} /> Resumen</span><ChevronDown size={14} /></button><button className="lv-regenerate" disabled={busy} onClick={() => void patch("retry")} title="Regenerar el resumen y las etiquetas" aria-label="Regenerar"><RefreshCw size={12} /></button></div>
