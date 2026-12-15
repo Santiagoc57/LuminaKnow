@@ -602,7 +602,7 @@
     svg.append(path);
     return svg;
   }
-  // Botón redondo blanco con el globito naranja.
+  // Solo el globito naranja, como los demás iconos de la barra de X.
   // Abre el diálogo de siempre (etiquetas, espacio, nota) con «Con comentarios» ya marcado.
   function repliesButton(article) {
     const button = document.createElement("button");
@@ -612,10 +612,10 @@
     button.setAttribute("aria-label", "Guardar en Lúmina con los comentarios");
     const bubble = commentIcon();
     button.append(bubble);
-    button.style.cssText = "all: unset; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1.5px solid #e75e3a; border-radius: 50%; background: #fff; color: #e75e3a; cursor: pointer; box-shadow: 0 2px 6px rgba(231,94,58,.25); flex: none; box-sizing: border-box;";
-    bubble.style.cssText = "width: 15px; height: 15px; display: block; flex: none;";
-    button.addEventListener("mouseenter", () => { button.style.filter = "brightness(1.05)"; button.style.boxShadow = "0 3px 10px rgba(231,94,58,.4)"; });
-    button.addEventListener("mouseleave", () => { button.style.filter = ""; button.style.boxShadow = "0 2px 6px rgba(231,94,58,.25)"; });
+    button.style.cssText = "all: unset; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 999px; color: #e75e3a; cursor: pointer; flex: none;";
+    bubble.style.cssText = "width: 18px; height: 18px; display: block; flex: none;";
+    button.addEventListener("mouseenter", () => { button.style.background = "rgba(231,94,58,.12)"; });
+    button.addEventListener("mouseleave", () => { button.style.background = "transparent"; });
     button.addEventListener("click", (event) => {
       event.preventDefault(); event.stopPropagation();
       void openSaveDialog({ kind: "tweet", element: article }, { withReplies: true });
