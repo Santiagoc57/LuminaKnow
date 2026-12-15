@@ -1012,6 +1012,15 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
     catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo completar la acción."); }
     finally { setBusy(false); }
   }
+  // Sugerencias de etiquetas a pedido (por si las puestas no convencen): se añaden con un clic.
+  const [tagSuggestions, setTagSuggestions] = useState<Array<{ id: string; name: string; level: string; color: string }> | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const suggestTags = async () => {
+    setSuggesting(true);
+    try { setTagSuggestions((await readJson<{ tags: Array<{ id: string; name: string; level: string; color: string }> }>(`/api/videos/${video.id}/tags`, { method: "POST" })).tags); }
+    catch { setTagSuggestions([]); }
+    finally { setSuggesting(false); }
+  };
   const setTags = (tagIds: string[]) => act(() => readJson(`/api/videos/${video.id}/tags`, { method: "PUT", body: JSON.stringify({ tagIds }) }));
   const saveNote = () => { if (note !== (video.note?.content || "")) void act(() => readJson(`/api/videos/${video.id}/note`, { method: "PUT", body: JSON.stringify({ content: note }) })); };
   const patch = (action: string) => act(() => readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ action }) }));
@@ -1085,7 +1094,8 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
       <ul className="lv-highlights">{highlights.map((highlight) => <HighlightItem key={highlight.id} highlight={highlight} onJump={() => onJumpToHighlight(highlight.id)} onRemove={() => onRemoveHighlight(highlight.id)} onNote={(value) => onHighlightNote(highlight.id, value)} />)}</ul>
     </section>}
     <section>
-      <h3 className="lv-tags-head">Etiquetas</h3>
+      <h3 className="lv-tags-head">Etiquetas <button className="lv-retitle" disabled={suggesting || busy} onClick={() => void suggestTags()} title="Sugerir etiquetas (la IA vuelve a leer la fuente)" aria-label="Sugerir etiquetas"><RefreshCw size={12} className={suggesting ? "spin" : ""} /></button></h3>
+      {tagSuggestions && <div className="lv-tag-suggestions">{tagSuggestions.length ? tagSuggestions.filter((tag) => !video.tags.some((item) => item.id === tag.id)).map((tag) => <button key={tag.id} disabled={busy} onClick={() => void setTags([...video.tags.map((item) => item.id), tag.id])} title="Añadir esta etiqueta"><Plus size={11} /><i style={{ background: tag.color }} />{tag.name}</button>) : <small>No hay más etiquetas que sugerir: las que tiene ya encajan.</small>}</div>}
       <div className="lv-tags">
         <TypeChip video={video} onSearch={onSearch} />
         {video.tags.map((tag) => <span key={tag.id} className={`lv-tag ${tag.level}`}>{onSearch ? <button className="lv-tag-name" onClick={() => onSearch(`#${queryValue(tag.name)}`)} title={`Ver todo lo etiquetado ${tag.name}`}>{tag.level !== "free" && <CatalogTagIcon tag={tag} catalog={catalog} />}{tag.name}</button> : <>{tag.level !== "free" && <CatalogTagIcon tag={tag} catalog={catalog} />}{tag.name}</>}<button disabled={busy} onClick={() => void setTags(video.tags.filter((item) => item.id !== tag.id).map((item) => item.id))} aria-label={`Quitar ${tag.name}`}><X size={11} /></button></span>)}
