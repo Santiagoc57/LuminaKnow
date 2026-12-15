@@ -1,4 +1,4 @@
-import { downloadTikTokVideo } from "./transcript";
+import { downloadTikTokVideo, downloadXVideo, X_VIDEO_THUMB } from "./transcript";
 import { prefersAIHeadline } from "./headline";
 import { getDb, refreshVideoSearch } from "./db";
 import { currentEmbeddingModel, embedTexts, getAIProvider, summarizeVideo, transcribeFiles } from "./ai";
@@ -163,6 +163,7 @@ async function runXMetadataJob(jobId: string, videoId: string) {
       author_handle = excluded.author_handle, text = excluded.text, published_at = excluded.published_at,
       preview_url = excluded.preview_url
   `).run(makeId("item"), videoId, post.postId, post.url, post.channel, post.authorHandle, post.description, post.publishedAt, post.previewUrl, JSON.stringify({ avatarUrl: post.avatarUrl }), new Date().toISOString());
+  queueXVideos(videoId);
   await analyze(videoId, [{ startSeconds: 0, endSeconds: 0, text: post.description }], post, "x");
   updateJob(jobId, "complete");
 }
@@ -197,6 +198,12 @@ async function runRedditThreadJob(jobId: string, videoId: string) {
 }
 
 // Analiza lo que la extensión ya leyó en la página (hilo de X, publicación o comentario de Reddit) sin volver a descargarlo.
+// Posts de X con video: se baja una copia en segundo plano para verlo en el detalle (si falla, queda «Ver en X»).
+function queueXVideos(videoId: string) {
+  const rows = getDb().prepare("SELECT url, preview_url AS previewUrl FROM source_items WHERE video_id = ? ORDER BY ordinal LIMIT 12").all(videoId) as Array<{ url: string; previewUrl: string }>;
+  for (const row of rows) if (row.url && X_VIDEO_THUMB.test(row.previewUrl || "")) void downloadXVideo(row.url).catch(() => null);
+}
+
 async function runLocalItemsJob(jobId: string, videoId: string) {
   const db = getDb();
   const video = db.prepare("SELECT title, channel, description, source_type AS sourceType FROM videos WHERE id = ?").get(videoId) as { title: string; channel: string; description: string; sourceType: SourceType } | undefined;
@@ -215,6 +222,7 @@ async function runLocalItemsJob(jobId: string, videoId: string) {
       items = db.prepare("SELECT text FROM source_items WHERE video_id = ? ORDER BY ordinal").all(videoId) as Array<{ text: string }>;
     } catch { /* sin texto público: se sigue con lo que llegó */ }
   }
+  if (video.sourceType === "x") queueXVideos(videoId);
   updateVideo(videoId, "indexing", { error: "", transcript_source: video.sourceType === "x" ? "x-thread-public" : "browser-extension" });
   const cues = items.map((item, index) => ({ startSeconds: index, endSeconds: index, text: item.text })).filter((item) => item.text.trim());
   await analyze(videoId, cues, video, video.sourceType);

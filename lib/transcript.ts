@@ -221,3 +221,29 @@ export async function downloadTikTokVideo(url: string) {
   await execFileAsync(ytDlpPath(), ["-q", "--no-warnings", "--no-playlist", "-f", "best[ext=mp4][vcodec^=h264]/best[ext=mp4]/best", "--max-filesize", "150M", "-o", file, url], { timeout: 180_000 });
   return existsSync(file) ? file : null;
 }
+
+// Copia privada del video de un post de X (como mymind): se reproduce dentro de LUMINA.
+// Si dos pedidos llegan a la vez (el guardado y el ▶ del detalle), comparten la misma descarga.
+const xDownloads = new Map<string, Promise<string | null>>();
+export const X_VIDEO_THUMB = /pbs\.twimg\.com\/(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)\//i;
+export function xVideoName(url: string) {
+  const id = url.match(/\/status\/(\d{6,19})/)?.[1];
+  return id ? `x_${id}.mp4` : null;
+}
+export async function downloadXVideo(url: string) {
+  const name = xVideoName(url);
+  if (!name) return null;
+  const { mediaFilePath } = await import("./media");
+  const file = mediaFilePath(name);
+  if (existsSync(file)) return file;
+  const running = xDownloads.get(name);
+  if (running) return running;
+  const task = (async () => {
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(path.dirname(file), { recursive: true });
+    await execFileAsync(ytDlpPath(), ["-q", "--no-warnings", "--no-playlist", "-f", "best[ext=mp4][vcodec^=h264]/best[ext=mp4]/best", "--max-filesize", "200M", "-o", file, url], { timeout: 240_000 });
+    return existsSync(file) ? file : null;
+  })().finally(() => xDownloads.delete(name));
+  xDownloads.set(name, task);
+  return task;
+}

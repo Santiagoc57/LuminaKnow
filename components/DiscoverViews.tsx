@@ -340,6 +340,30 @@ function ProductBody({ video, onChanged }: { video: AppVideo; onChanged?: () => 
   </div>;
 }
 
+// Posts de X con video (como mymind): ▶ lo reproduce aquí desde la copia en el Mac; si aún no está, la trae primero.
+const X_VIDEO_POSTER = /pbs\.twimg\.com\/(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)\//i;
+function XVideo({ url, poster }: { url: string; poster: string }) {
+  const [state, setState] = useState<"idle" | "loading" | "playing" | "failed">("idle");
+  const [src, setSrc] = useState("");
+  const play = async () => {
+    if (state === "failed") { window.open(url, "_blank", "noopener"); return; }
+    setState("loading");
+    try {
+      const response = await fetch("/api/x-video", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+      const body = await response.json() as { url?: string };
+      if (!response.ok || !body.url) throw new Error();
+      setSrc(body.url); setState("playing");
+    } catch { setState("failed"); }
+  };
+  if (state === "playing" && src) return <video className="lv-tweet-media lv-tweet-video" src={src} poster={poster} controls autoPlay playsInline onError={() => setState("failed")} />;
+  return <button type="button" className="lv-tweet-video-poster" onClick={() => void play()} disabled={state === "loading"} aria-label={state === "failed" ? "Ver el video en X" : "Reproducir el video"}>
+    <img className="lv-tweet-media" src={poster} alt="" referrerPolicy="no-referrer" />
+    <span className="lv-tweet-play">{state === "loading" ? <LoaderCircle className="spin" size={26} /> : <Play size={26} fill="currentColor" />}</span>
+    {state === "loading" && <small>Preparando el video…</small>}
+    {state === "failed" && <small>No se pudo traer. Clic para verlo en X</small>}
+  </button>;
+}
+
 function TweetCard({ item, fallbackName, highlights, joined }: { item: AppVideo["sourceItems"][number]; fallbackName: string; highlights: Highlight[]; joined: boolean }) {
   const name = item.authorName || fallbackName;
   const date = item.publishedAt ? new Date(item.publishedAt) : null;
@@ -349,7 +373,7 @@ function TweetCard({ item, fallbackName, highlights, joined }: { item: AppVideo[
     <div className="lv-tweet-body">
       <header><strong>{name}</strong>{item.authorHandle && <small>@{item.authorHandle.replace(/^@/, "")}</small>}</header>
       {item.text && <p><Marked text={item.text} highlights={highlights} /></p>}
-      {item.previewUrl && <img className="lv-tweet-media" src={item.previewUrl} alt="" referrerPolicy="no-referrer" />}
+      {item.previewUrl && (item.url && X_VIDEO_POSTER.test(item.previewUrl) ? <XVideo url={item.url} poster={item.previewUrl} /> : <img className="lv-tweet-media" src={item.previewUrl} alt="" referrerPolicy="no-referrer" />)}
       {when && <footer>{item.url ? <a href={item.url} target="_blank" rel="noreferrer">{when}</a> : when}</footer>}
     </div>
   </article>;
