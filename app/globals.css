@@ -3396,3 +3396,17 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 /* Tarjetas de X y Reddit: el título completo arriba (hasta 4 líneas), sin la etiqueta de la fuente: el borde de color ya la dice. */
 .lv-tile-quote .lv-tile-quote-title { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 2px; font: 600 15px/1.28 "Manrope", sans-serif; letter-spacing: -.015em; white-space: normal; color: #1f2328; }
 .lv-tile-title strong { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Barra de tipos de arriba: siempre en una sola fila (se desliza de lado, nunca se corta abajo) y en tres estilos. */
+.home-search-filters .library-scope-top, .library-scope-top { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: visible; padding: 2px 2px 6px !important; scrollbar-width: none; }
+.home-search-filters .library-scope-top::-webkit-scrollbar, .library-scope-top::-webkit-scrollbar { display: none; }
+.library-scope-top button { flex: none; }
+.library-scope-top.scope-style-icon button { padding: 0 11px 0 10px !important; gap: 5px !important; }
+.library-scope-top .scope-style-toggle { width: 32px; min-width: 32px !important; padding: 0 !important; justify-content: center; color: #9d988f; }
+.library-scope-top .scope-style-toggle:hover { color: var(--accent); }
+/* Botón de voltear en el detalle: paisaje naranja si la tarjeta muestra la imagen; T si muestra el texto. */
+.lv-insight footer button.card-image-on, .lv-insight-actions button.card-image-on { color: var(--accent, #e75e3a); }
+
+/* Título al pasar sobre una imagen: el recorte de 3 líneas va en el texto, no en la caja con relleno (así no asoma media cuarta línea abajo). */
+.lv-tile-hover-title { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; }
+.lv-tile-hover-title > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

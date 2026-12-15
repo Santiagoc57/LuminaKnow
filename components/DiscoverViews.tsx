@@ -51,7 +51,6 @@ import { Headphones,
   Tag,
   Trash2,
   Type,
-  FlipHorizontal2,
   WandSparkles,
   X,
   Cpu,
@@ -1036,7 +1035,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
       {isImage && <a href={video.thumbnailUrl} download title="Descargar" aria-label="Descargar imagen"><ArrowDown size={16} /></a>}
       {isPdf && <a href={`/api/media/${video.id}.pdf`} download={`${video.title.slice(0, 80)}.pdf`} title="Descargar PDF" aria-label="Descargar PDF"><ArrowDown size={16} /></a>}
       {collections && <button className={video.collections.length || inSomeSpace ? "on" : ""} onClick={() => setCollectionsOpen((current) => !current)} title="Espacios" aria-label="Espacios" aria-expanded={collectionsOpen}><Circle size={16} /></button>}
-      {hasCardChoice(video) && <button disabled={busy} onClick={() => void act(() => readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ cardDisplay: video.cardDisplay === "text" ? "image" : "text" }) }))} title={video.cardDisplay === "text" ? "La tarjeta muestra el texto: cambiar a la imagen" : "La tarjeta muestra la imagen: cambiar al texto"} aria-label="Cambiar entre imagen y texto en la tarjeta"><FlipHorizontal2 size={16} /></button>}
+      {hasCardChoice(video) && <button disabled={busy} onClick={() => void act(() => readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ cardDisplay: video.cardDisplay === "text" ? "image" : "text" }) }))} title={video.cardDisplay === "text" ? "La tarjeta muestra el texto: cambiar a la imagen" : "La tarjeta muestra la imagen: cambiar al texto"} aria-label="Cambiar entre imagen y texto en la tarjeta" className={video.cardDisplay === "text" ? "" : "card-image-on"}>{video.cardDisplay === "text" ? <Type size={16} /> : <ImageIcon size={16} />}</button>}
       <button className={video.topPosition !== null && video.topPosition !== undefined ? "on" : ""} disabled={busy} aria-pressed={video.topPosition !== null && video.topPosition !== undefined} onClick={() => { if (video.topPosition === null || video.topPosition === undefined) playSound("pin"); void patch(video.topPosition !== null && video.topPosition !== undefined ? "unpin" : "pin"); }} title={video.topPosition !== null && video.topPosition !== undefined ? "Quitar de En mente" : "Poner en En mente"} aria-label={video.topPosition !== null && video.topPosition !== undefined ? "Quitar de En mente" : "Poner en En mente"}><Pin size={16} /></button>
       {!isLocal && !linksBesidePlayer && <button onClick={() => void copyLink()} title={copied ? "Enlace copiado" : "Copiar enlace"} aria-label="Copiar enlace">{copied ? <Check size={16} /> : <Copy size={16} />}</button>}
       {!isLocal && !linksBesidePlayer && <a href={video.url} target="_blank" rel="noreferrer" title="Abrir original" aria-label="Abrir original"><ExternalLink size={16} /></a>}
@@ -1500,7 +1499,7 @@ export function MosaicCard({ video, onOpen, selected = false, selecting = false,
       </>}
       {movieOf(video) && <button type="button" className={`lv-tile-watch ${video.consumedAt ? "on" : ""}`} onClick={(event) => { event.stopPropagation(); void toggleWatched(video).then(() => onCoverChanged?.()); }} title={video.consumedAt ? "Marcar como por ver" : "Marcar como vista"}>{video.consumedAt ? "✓ Vista" : "Por ver"}</button>}
       {productOf(video)?.price && <span className="lv-tile-price">{formatPrice(productOf(video)!.price, productOf(video)!.currency)}{productOf(video)!.brand ? ` · ${productOf(video)!.brand}` : ""}</span>}
-      {!selecting && video.title && <span className="lv-tile-hover-title" aria-hidden>{video.title}</span>}
+      {!selecting && video.title && <span className="lv-tile-hover-title" aria-hidden><span>{video.title}</span></span>}
       {!selecting && <span className="lv-tile-hover">
         {onMenu && <button type="button" className="lv-tile-corner-dots" aria-label={`Más acciones para ${video.title}`} onClick={(event) => { event.stopPropagation(); const box = event.currentTarget.getBoundingClientRect(); onMenu(box.right - 200, box.bottom + 4); }}><MoreHorizontal size={15} /></button>}
         {onVibe && video.sourceType === "image" && video.visual?.hasPrint && <button type="button" className="lv-tile-more" title="Más como esto: imágenes que se ven parecidas" aria-label="Más como esto" onClick={(event) => { event.stopPropagation(); onVibe(video); }}><Palette size={14} /></button>}

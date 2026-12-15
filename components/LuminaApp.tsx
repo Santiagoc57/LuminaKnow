@@ -49,6 +49,7 @@ import {
   Sparkles,
   Trash2,
   X,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { AppVideo, AvailableModel, ChatSourceSelection, Citation, ConversationSummary, LibraryCollection, LibraryTag, SmartSpace } from "@/lib/types";
 import { canSelectCatalogTag, matchingCatalogTags } from "@/lib/tag-picker";
@@ -1056,6 +1057,12 @@ function filterByScope(videos: AppVideo[], scope: Exclude<LibraryScope, null>) {
   return videos;
 }
 
+const SCOPE_STYLES = ["icon", "text", "full"] as const;
+const SCOPE_STYLE_LABELS: Record<(typeof SCOPE_STYLES)[number], string> = { icon: "icono y número", text: "texto y número", full: "icono, texto y número" };
+function savedScopeStyle(): (typeof SCOPE_STYLES)[number] {
+  try { const saved = window.localStorage.getItem("lumina-scope-style"); return SCOPE_STYLES.includes(saved as (typeof SCOPE_STYLES)[number]) ? saved as (typeof SCOPE_STYLES)[number] : "icon"; } catch { return "icon"; }
+}
+
 function LibraryScopeNavigation({ data, libraryScope, onLibraryScope, placement = "sidebar", pool }: {
   pool?: AppVideo[];
   data: Bootstrap;
@@ -1063,7 +1070,8 @@ function LibraryScopeNavigation({ data, libraryScope, onLibraryScope, placement 
   onLibraryScope: (scope: Exclude<LibraryScope, null>) => void;
   placement?: "top" | "sidebar";
 }) {
-  // En un espacio, los conteos son los del espacio y no tienen sentido «Sin clasificar» ni «Archivados».
+  const [scopeStyle, setScopeStyle] = useState(savedScopeStyle);
+  // En un espacio, los conteos son los del espacio y no tienen sentido «Sin espacio» ni «Archivados».
   const videos = pool ?? data.videos;
   const items = [
     { id: "all" as const, label: "Toda la biblioteca", icon: <Library size={15} />, count: videos.length },
@@ -1080,8 +1088,15 @@ function LibraryScopeNavigation({ data, libraryScope, onLibraryScope, placement 
     ...(pool ? [] : [{ id: "unsorted" as const, label: "Sin espacio", icon: <Folder size={15} />, count: videos.filter((video) => !video.collections.length).length }]),
     ...(pool ? [] : [{ id: "archived" as const, label: "Archivados", icon: <Archive size={15} />, count: data.archived.length }]),
   ];
-  return <nav className={`library-scope-links library-scope-${placement}`} aria-label="Categorías de la biblioteca">
-    {items.filter((item) => placement !== "top" || item.count > 0 || item.id === "all" || libraryScope === item.id).map((item) => <button key={item.id} className={libraryScope === item.id ? "active" : ""} onClick={() => onLibraryScope(item.id)}>{item.icon}<strong>{item.id === "all" && placement === "top" ? "Todo" : item.label}</strong><span>{item.count}</span></button>)}
+  // Arriba, cómo se ven los tipos: icono y número (lo más compacto), texto y número, o todo.
+  const style = placement === "top" ? scopeStyle : "full";
+  const nextStyle = () => { const next = SCOPE_STYLES[(SCOPE_STYLES.indexOf(scopeStyle) + 1) % SCOPE_STYLES.length]; setScopeStyle(next); try { window.localStorage.setItem("lumina-scope-style", next); } catch { /* sin almacenamiento */ } };
+  return <nav className={`library-scope-links library-scope-${placement} scope-style-${style}`} aria-label="Categorías de la biblioteca">
+    {items.filter((item) => placement !== "top" || item.count > 0 || item.id === "all" || libraryScope === item.id).map((item) => {
+      const label = item.id === "all" && placement === "top" ? "Todo" : item.label;
+      return <button key={item.id} className={libraryScope === item.id ? "active" : ""} onClick={() => onLibraryScope(item.id)} title={style === "icon" ? label : undefined} aria-label={style === "icon" ? `${label} (${item.count})` : undefined}>{style !== "text" && item.icon}{style !== "icon" && <strong>{label}</strong>}<span>{item.count}</span></button>;
+    })}
+    {placement === "top" && <button type="button" className="scope-style-toggle" onClick={nextStyle} title={`Cambiar cómo se ven los tipos (ahora: ${SCOPE_STYLE_LABELS[scopeStyle]})`} aria-label="Cambiar cómo se ven los tipos"><SlidersHorizontal size={14} /></button>}
   </nav>;
 }
 

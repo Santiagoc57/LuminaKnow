@@ -779,6 +779,8 @@ export function KnowledgeHome({ focusTagIds = [], allVideos, onClearSpace, scope
   const [bulkError, setBulkError] = useState("");
   const [cardSize, setCardSize] = useState<"l" | "m" | "s">("m");
   const [searchPanel, setSearchPanel] = useState(false);
+  // Al salir del buscador, la barra de tipos espera un instante antes de esconderse: así no parpadea al hacer clic en ella.
+  const searchPanelTimer = useRef<number | undefined>(undefined);
   const searchInputRef = useRef<HTMLInputElement>(null);
   // Por defecto, bajo el buscador salen los espacios; los tipos (Videos, Web…) solo al pulsar el buscador o si hay uno activo.
   const searchActive = searchPanel || Boolean(query.trim()) || Boolean(scopeActive);
@@ -1231,7 +1233,7 @@ export function KnowledgeHome({ focusTagIds = [], allVideos, onClearSpace, scope
     <header className={`home-library-toolbar ${filtersOpen ? "filters-open" : ""}`}>
       {/* Al abrir un espacio nada cambia de sitio: el buscador sigue aquí y su bolita se pone negra. */}
       <>
-      <div className="home-toolbar-main"><div className="lv-search-wrap"><label className="library-query"><Search size={15} />{queryPills(query).pills.map((pill) => <span key={pill.token} className="lv-query-pill" onMouseDown={(event) => event.preventDefault()}>{pill.swatch && <i style={{ background: pill.swatch }} />}{pill.label}<button type="button" aria-label={`Quitar ${pill.label}`} onClick={() => { setQuery(queryPills(query).pills.filter((item) => item.token !== pill.token).map((item) => item.token).concat(queryPills(query).text ? [queryPills(query).text] : []).join(" ")); changeMode("overview"); }}><X size={11} /></button></span>)}<input ref={searchInputRef} value={queryPills(query).text} onFocus={() => setSearchPanel(true)} onBlur={() => setSearchPanel(false)} onKeyDown={(event) => {
+      <div className="home-toolbar-main"><div className="lv-search-wrap"><label className="library-query"><Search size={15} />{queryPills(query).pills.map((pill) => <span key={pill.token} className="lv-query-pill" onMouseDown={(event) => event.preventDefault()}>{pill.swatch && <i style={{ background: pill.swatch }} />}{pill.label}<button type="button" aria-label={`Quitar ${pill.label}`} onClick={() => { setQuery(queryPills(query).pills.filter((item) => item.token !== pill.token).map((item) => item.token).concat(queryPills(query).text ? [queryPills(query).text] : []).join(" ")); changeMode("overview"); }}><X size={11} /></button></span>)}<input ref={searchInputRef} value={queryPills(query).text} onFocus={() => { window.clearTimeout(searchPanelTimer.current); setSearchPanel(true); }} onBlur={() => { window.clearTimeout(searchPanelTimer.current); searchPanelTimer.current = window.setTimeout(() => setSearchPanel(false), 250); }} onKeyDown={(event) => {
           if (tagSuggestions.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) { event.preventDefault(); setTagCursor((current) => (current + (event.key === "ArrowDown" ? 1 : -1) + tagSuggestions.length) % tagSuggestions.length); return; }
           if (tagSuggestions.length && (event.key === "Enter" || event.key === "Tab")) { event.preventDefault(); chooseTag(tagSuggestions[Math.min(tagCursor, tagSuggestions.length - 1)].name); return; }
           if (event.key === "Escape") (event.target as HTMLInputElement).blur();
