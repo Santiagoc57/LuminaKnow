@@ -588,7 +588,54 @@
         void openSaveDialog({ kind: "tweet", element: article });
       });
       bar.append(button);
+      // En la página del post: un segundo botón que guarda de una vez el post con sus comentarios (sin abrir el diálogo).
+      const pageId = (location.pathname.match(/\/status\/(\d+)/) || [])[1];
+      if (pageId && !bar.querySelector(".lumina-tweet-replies") && (globalThis.LuminaPage.readTweet(article)?.url || "").includes(`/status/${pageId}`)) bar.append(repliesButton());
     });
+  }
+
+  function commentIcon() {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2.2"); svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round"); svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", "M7.9 20A9 9 0 1 0 4 16.1L2 22Z");
+    svg.append(path);
+    return svg;
+  }
+  function repliesButton() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "lumina-tweet-replies";
+    button.title = "Guardar en Lúmina con los comentarios";
+    button.setAttribute("aria-label", "Guardar en Lúmina con los comentarios");
+    const logo = mark();
+    const bubble = commentIcon();
+    button.append(logo, bubble);
+    const idle = "all: unset; display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 10px 0 8px; border-radius: 999px; background: #e75e3a; color: #fff; cursor: pointer; box-shadow: 0 2px 6px rgba(231,94,58,.3);";
+    button.style.cssText = idle;
+    logo.style.cssText = "width: 18px; height: 18px; display: block; flex: none;";
+    logo.querySelectorAll("circle")[1]?.setAttribute("fill", "#fff");
+    bubble.style.cssText = "width: 14px; height: 14px; display: block; flex: none;";
+    button.addEventListener("mouseenter", () => { button.style.filter = "brightness(1.08)"; });
+    button.addEventListener("mouseleave", () => { button.style.filter = ""; });
+    button.addEventListener("click", async (event) => {
+      event.preventDefault(); event.stopPropagation();
+      if (button.dataset.busy) return;
+      if (insideLumina) return;
+      button.dataset.busy = "1";
+      button.style.opacity = ".65";
+      button.title = "Leyendo comentarios…";
+      const data = await globalThis.LuminaPage.collectXConversation(document).catch(() => null);
+      const result = data
+        ? await send({ type: "LUMINA_SAVE_STRUCTURED", data }).catch((error) => ({ error: error?.message || "Lúmina no respondió." }))
+        : { error: "No encontramos el post en esta página." };
+      delete button.dataset.busy;
+      button.style.opacity = "";
+      button.title = "Guardar en Lúmina con los comentarios";
+      if (!result?.error && !result?.queued && result) result.title = `${result.title || data.title} · con ${data.replies || 0} ${data.replies === 1 ? "comentario" : "comentarios"}`;
+      showToast(result);
+    });
+    return button;
   }
 
   // ---------- YouTube: botón «Lúmina» junto a Me gusta / Compartir (videos y Shorts) ----------
