@@ -1061,6 +1061,7 @@ html[data-theme="dark"] .lv-card-choice button.on { background: hsl(0 0% 20%); }
 html[data-theme="dark"] .lv-tile-quote .lv-tile-quote-title { color: hsl(213 4% 86%); }
 html[data-theme="dark"] .library-scope-top .scope-style-toggle { color: hsl(39 7% 77%); }
 html[data-theme="dark"] .lv-tweet-video { background: hsl(0 0% 30%); }
+html[data-theme="dark"] .lv-consume-rail { background: hsl(0 0% 20%); }
 
 /* «ESC para cerrar» va sobre el fondo oscuro del modal: blanco también en modo oscuro. */
 html[data-theme="dark"] .lv-modal-esc { color: rgba(255,255,255,.82); }

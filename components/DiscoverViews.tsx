@@ -472,6 +472,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
   const translatedParagraphs = (marked: Highlight[]) => translation.split(/\n{2,}/).map((paragraph, index) => <p key={index} className="lv-translated"><Marked text={paragraph.trim()} highlights={marked} /></p>);
   const artwork = sourceArtwork(video);
   const highlights = video.highlights ?? [];
+  const consumeToggle = <ConsumeToggle video={video} onChanged={onCoverChanged} />;
   if (video.sourceType === "pdf") return <PdfBody video={video} />;
   if (video.sourceType === "palette") return <PaletteBody video={video} />;
   if (video.sourceType === "image") {
@@ -483,7 +484,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     const isShort = Boolean(tiktokId(video.url));
     const at = (seconds: number) => isShort ? null : <span className="lv-audio-time">{formatTimestamp(seconds)}</span>;
     return <div className="lv-reading lv-audio">
-      {tiktokId(video.url) && <TikTokPlayer id={tiktokId(video.url)!} cover={artwork} url={video.url} />}
+      {tiktokId(video.url) && <TikTokPlayer id={tiktokId(video.url)!} cover={artwork} url={video.url} extra={consumeToggle} />}
       {!tiktokId(video.url) && <div className="lv-audio-stage">
         {artwork ? <img src={artwork} alt="" referrerPolicy="no-referrer" /> : <span className="lv-audio-art"><Headphones size={44} /></span>}
         <div>
@@ -519,7 +520,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
   if (video.sourceType === "youtube") {
     // Como mymind: el video ocupa la pantalla; el resumen y las etiquetas viven en el panel de la derecha.
     return <div className="lv-reading lv-video">
-      <VideoLinkTools url={video.url} />
+      <VideoLinkTools url={video.url} extra={consumeToggle} />
       <div className="lv-player">{playing
         ? <iframe src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1`} title={video.title} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
         : <button onClick={() => setPlaying(true)} aria-label={`Reproducir ${video.title}`}>{artwork && <img src={artwork} alt="" />}<span><Play size={26} fill="currentColor" /></span></button>}</div>
@@ -559,7 +560,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
             {replies.map((item) => <TweetCard key={item.id} item={item} fallbackName="" highlights={highlights} joined={false} />)}
           </section>}
         </div>
-        <SourceLinks url={video.url} icon={<b className="lv-x-mark">𝕏</b>} label="Abrir en X" layout="column" />
+        <SourceLinks url={video.url} icon={<b className="lv-x-mark">𝕏</b>} label="Abrir en X" layout="column" extra={consumeToggle} />
       </div>
       <div className="lv-tweet-clips"><LooseClips highlights={highlights} texts={[...shown, ...replies].map((item) => item.text)} /></div>
     </div>;
@@ -576,8 +577,8 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     const cleanTitle = video.title.replace(/\s*:\s*r\/[\w]+\s*$/, "");
     const onlyTitle = !isComment && comments.length === 0 && !postBody && !post?.previewUrl && items.every((item) => item.text.trim() === video.title.trim() || item.text.trim() === cleanTitle);
     return <div className="lv-reading lv-thread">
-      {isComment ? <p className="lv-site lv-site-links"><span>Comentario en {first.metadata?.parentUrl ? <a href={first.metadata.parentUrl} target="_blank" rel="noreferrer">{first.metadata.parentTitle || "la publicación"}</a> : first.metadata?.parentTitle || "Reddit"}</span><SourceLinks url={video.url} icon={<SnooMark />} label="Abrir en Reddit" /></p> : <header className="lv-reddit-head">
-        <p>{subreddit && <span className="lv-subreddit">{subreddit}</span>}{video.channel && !/reddit\.com$/.test(video.channel) && <span>{subreddit ? video.channel.replace(` · ${subreddit}`, "") : video.channel}</span>}{video.sourcePublishedAt && <span>{formatShortDate(video.sourcePublishedAt)}</span>}<SourceLinks url={video.url} icon={<SnooMark />} label="Abrir en Reddit" /></p>
+      {isComment ? <p className="lv-site lv-site-links"><span>Comentario en {first.metadata?.parentUrl ? <a href={first.metadata.parentUrl} target="_blank" rel="noreferrer">{first.metadata.parentTitle || "la publicación"}</a> : first.metadata?.parentTitle || "Reddit"}</span><SourceLinks url={video.url} icon={<SnooMark />} label="Abrir en Reddit" extra={consumeToggle} /></p> : <header className="lv-reddit-head">
+        <p>{subreddit && <span className="lv-subreddit">{subreddit}</span>}{video.channel && !/reddit\.com$/.test(video.channel) && <span>{subreddit ? video.channel.replace(` · ${subreddit}`, "") : video.channel}</span>}{video.sourcePublishedAt && <span>{formatShortDate(video.sourcePublishedAt)}</span>}<SourceLinks url={video.url} icon={<SnooMark />} label="Abrir en Reddit" extra={consumeToggle} /></p>
         <h1>{cleanTitle}</h1>
       </header>}
       <LooseClips highlights={highlights} texts={items.map((item) => item.text)} variant="comments" />
@@ -1011,15 +1012,6 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
     catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo completar la acción."); }
     finally { setBusy(false); }
   }
-  // Sugerencias de etiquetas a pedido (por si las puestas no convencen): se añaden con un clic.
-  const [tagSuggestions, setTagSuggestions] = useState<Array<{ id: string; name: string; level: string; color: string }> | null>(null);
-  const [suggesting, setSuggesting] = useState(false);
-  const suggestTags = async () => {
-    setSuggesting(true);
-    try { setTagSuggestions((await readJson<{ tags: Array<{ id: string; name: string; level: string; color: string }> }>(`/api/videos/${video.id}/tags`, { method: "POST" })).tags); }
-    catch { setTagSuggestions([]); }
-    finally { setSuggesting(false); }
-  };
   const setTags = (tagIds: string[]) => act(() => readJson(`/api/videos/${video.id}/tags`, { method: "PUT", body: JSON.stringify({ tagIds }) }));
   const saveNote = () => { if (note !== (video.note?.content || "")) void act(() => readJson(`/api/videos/${video.id}/note`, { method: "PUT", body: JSON.stringify({ content: note }) })); };
   const patch = (action: string) => act(() => readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ action }) }));
@@ -1051,7 +1043,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
           </form>
         </>}
       </div>}
-      <div className="lv-bubbles">{!isNote && !isImage && !isPalette && <button className={`lv-consume-bubble ${video.consumedAt ? "on" : ""}`} disabled={busy} aria-pressed={Boolean(video.consumedAt)} onClick={() => { if (!video.consumedAt) playSound("done"); void patch(video.consumedAt ? "unconsume" : "consume"); }} title={video.consumedAt ? `${consume.done} · pulsa para desmarcar` : consume.pending} aria-label={video.consumedAt ? consume.done : consume.pending}><Check size={16} /></button>}
+      <div className="lv-bubbles">{!isNote && !isImage && !isPalette && !linksBesidePlayer && <button className={`lv-consume-bubble ${video.consumedAt ? "on" : ""}`} disabled={busy} aria-pressed={Boolean(video.consumedAt)} onClick={() => { if (!video.consumedAt) playSound("done"); void patch(video.consumedAt ? "unconsume" : "consume"); }} title={video.consumedAt ? `${consume.done} · pulsa para desmarcar` : consume.pending} aria-label={video.consumedAt ? consume.done : consume.pending}><Check size={16} /></button>}
       {onToggleMinutes && (video.sourceType === "youtube" || video.sourceType === "audio") && <button className={minutesOpen ? "on" : ""} aria-pressed={minutesOpen} onClick={onToggleMinutes} title="Resumen minuto a minuto" aria-label="Resumen minuto a minuto"><ListOrdered size={16} /></button>}
       
       {onToggleRelated && <button className={relatedOpen ? "on" : ""} aria-pressed={relatedOpen} onClick={onToggleRelated} title={`Conexiones y grafo${relatedCount ? ` · ${relatedCount}` : ""}`} aria-label="Conexiones y grafo"><Link2 size={16} /></button>}
@@ -1061,6 +1053,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
       {collections && <button className={video.collections.length || inSomeSpace ? "on" : ""} onClick={() => setCollectionsOpen((current) => !current)} title="Espacios" aria-label="Espacios" aria-expanded={collectionsOpen}><Circle size={16} /></button>}
       {hasCardChoice(video) && <button disabled={busy} onClick={() => void act(() => readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ cardDisplay: video.cardDisplay === "text" ? "image" : "text" }) }))} title={video.cardDisplay === "text" ? "La tarjeta muestra el texto: cambiar a la imagen" : "La tarjeta muestra la imagen: cambiar al texto"} aria-label="Cambiar entre imagen y texto en la tarjeta" className={video.cardDisplay === "text" ? "" : "card-image-on"}>{video.cardDisplay === "text" ? <Type size={16} /> : <ImageIcon size={16} />}</button>}
       <button className={video.topPosition !== null && video.topPosition !== undefined ? "on" : ""} disabled={busy} aria-pressed={video.topPosition !== null && video.topPosition !== undefined} onClick={() => { if (video.topPosition === null || video.topPosition === undefined) playSound("pin"); void patch(video.topPosition !== null && video.topPosition !== undefined ? "unpin" : "pin"); }} title={video.topPosition !== null && video.topPosition !== undefined ? "Quitar de En mente" : "Poner en En mente"} aria-label={video.topPosition !== null && video.topPosition !== undefined ? "Quitar de En mente" : "Poner en En mente"}><Pin size={16} /></button>
+      {!isNote && !isPalette && <button disabled={busy || video.status === "queued" || video.status === "extracting" || video.status === "indexing"} onClick={() => void patch("retry")} title="Reprocesar todo: la IA vuelve a leer la fuente y rehace el resumen, el título y las etiquetas" aria-label="Reprocesar todo"><RefreshCw size={16} /></button>}
       {!isLocal && !linksBesidePlayer && <button onClick={() => void copyLink()} title={copied ? "Enlace copiado" : "Copiar enlace"} aria-label="Copiar enlace">{copied ? <Check size={16} /> : <Copy size={16} />}</button>}
       {!isLocal && !linksBesidePlayer && <a href={video.url} target="_blank" rel="noreferrer" title="Abrir original" aria-label="Abrir original"><ExternalLink size={16} /></a>}
       {video.archivedAt
@@ -1070,7 +1063,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
   if (chatMode && !isPalette && !isImage) return <aside className="lv-insight chat"><GhostSection {...ghostProps} />{footer}</aside>;
   return <aside className="lv-insight">
     <header>
-      <div className="lv-title-row"><strong>{video.title}</strong>{!isNote && !isPalette && <button className="lv-propose-wand" disabled={busy} onClick={() => void patch("retitle")} title="Proponer título: la IA propone uno según para qué sirve esto" aria-label="Proponer título"><WandSparkles size={14} className={busy ? "spin" : ""} /></button>}</div>
+      <div className="lv-title-row"><strong>{video.title}{!isNote && !isPalette && <>{"\u00a0"}<button className="lv-propose-wand" disabled={busy} onClick={() => void patch("retitle")} title="Proponer título: la IA propone uno según para qué sirve esto" aria-label="Proponer título"><WandSparkles size={12} className={busy ? "spin" : ""} /></button></>}</strong></div>
       <small title={`Guardado el ${new Date(video.createdAt).toLocaleDateString("es")}`}>{savedAgo(video.createdAt)}{!video.url.startsWith("local://") && !linksBesidePlayer && <> · <a href={video.url} target="_blank" rel="noreferrer">{sourceHost(video)}</a></>}</small>
     </header>
     {isImage ? <ImageSummary video={video} busy={busy} onRegenerate={() => void patch("retry")} /> : isNote || isPalette ? null : summary ? <section className={`lv-tldr ${expanded ? "open" : ""}`}>
@@ -1092,8 +1085,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
       <ul className="lv-highlights">{highlights.map((highlight) => <HighlightItem key={highlight.id} highlight={highlight} onJump={() => onJumpToHighlight(highlight.id)} onRemove={() => onRemoveHighlight(highlight.id)} onNote={(value) => onHighlightNote(highlight.id, value)} />)}</ul>
     </section>}
     <section>
-      <h3 className="lv-tags-head">Etiquetas <button className="lv-retitle" disabled={suggesting || busy} onClick={() => void suggestTags()} title="Sugerir etiquetas (la IA vuelve a leer la fuente)" aria-label="Sugerir etiquetas"><RefreshCw size={12} className={suggesting ? "spin" : ""} /></button></h3>
-      {tagSuggestions && <div className="lv-tag-suggestions">{tagSuggestions.length ? tagSuggestions.filter((tag) => !video.tags.some((item) => item.id === tag.id)).map((tag) => <button key={tag.id} disabled={busy} onClick={() => void setTags([...video.tags.map((item) => item.id), tag.id])} title="Añadir esta etiqueta"><Plus size={11} /><i style={{ background: tag.color }} />{tag.name}</button>) : <small>No hay más etiquetas que sugerir: las que tiene ya encajan.</small>}</div>}
+      <h3 className="lv-tags-head">Etiquetas</h3>
       <div className="lv-tags">
         <TypeChip video={video} onSearch={onSearch} />
         {video.tags.map((tag) => <span key={tag.id} className={`lv-tag ${tag.level}`}>{onSearch ? <button className="lv-tag-name" onClick={() => onSearch(`#${queryValue(tag.name)}`)} title={`Ver todo lo etiquetado ${tag.name}`}>{tag.level !== "free" && <CatalogTagIcon tag={tag} catalog={catalog} />}{tag.name}</button> : <>{tag.level !== "free" && <CatalogTagIcon tag={tag} catalog={catalog} />}{tag.name}</>}<button disabled={busy} onClick={() => void setTags(video.tags.filter((item) => item.id !== tag.id).map((item) => item.id))} aria-label={`Quitar ${tag.name}`}><X size={11} /></button></span>)}
@@ -2137,19 +2129,28 @@ function TemplateCard({ template }: { template: SummaryTemplate }) {
 const tiktokId = (url: string) => isTikTokUrl(url) ? url.match(/\/video\/(\d{8,})/)?.[1] ?? null : null;
 // Junto a la fuente (video de YouTube, tuit, hilo de Reddit): abrir el original y copiar el enlace.
 // Así no ocupan sitio en la columna de la derecha.
-function SourceLinks({ url, icon, label, layout = "row" }: { url: string; icon: React.ReactNode; label: string; layout?: "row" | "column" }) {
+function SourceLinks({ url, icon, label, layout = "row", extra }: { url: string; icon: React.ReactNode; label: string; layout?: "row" | "column"; extra?: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
   const copy = () => { void navigator.clipboard.writeText(url).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }); };
   return <span className={`lv-source-links ${layout}`}>
+    {extra}
     <a href={url} target="_blank" rel="noreferrer" title={label} aria-label={label}>{icon}</a>
     <button type="button" onClick={copy} title={copied ? "Enlace copiado" : "Copiar enlace"} aria-label="Copiar enlace">{copied ? <Check size={16} /> : <Link2 size={16} />}</button>
   </span>;
 }
-function VideoLinkTools({ url }: { url: string }) {
-  return <div className="lv-video-tools"><SourceLinks url={url} icon={<YouTubeIcon size={18} />} label="Ver en YouTube" /></div>;
+function VideoLinkTools({ url, extra }: { url: string; extra?: React.ReactNode }) {
+  return <div className="lv-video-tools"><SourceLinks url={url} icon={<YouTubeIcon size={18} />} label="Ver en YouTube" extra={extra} /></div>;
 }
 
-function TikTokPlayer({ id, cover, url }: { id: string; cover: string; url: string }) {
+// ✓ «Ya lo vi / Ya lo leí», junto a los botones de la fuente (arriba de X y del enlace).
+function ConsumeToggle({ video, onChanged }: { video: AppVideo; onChanged?: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const labels = consumeLabels(video);
+  const done = Boolean(video.consumedAt);
+  return <button type="button" className={`lv-consume-rail ${done ? "on" : ""}`} disabled={busy} aria-pressed={done} onClick={() => { setBusy(true); void toggleWatched(video).then(() => onChanged?.()).finally(() => setBusy(false)); }} title={done ? `${labels.done} · pulsa para desmarcar` : labels.pending} aria-label={done ? labels.done : labels.pending}><Check size={16} /></button>;
+}
+
+function TikTokPlayer({ id, cover, url, extra }: { id: string; cover: string; url: string; extra?: React.ReactNode }) {
   // ¿Está la copia del video en el Mac? Si está: ▶ la reproduce aquí y al lado salen TikTok y copiar enlace.
   // Si no: ▶ lleva a TikTok.
   const [local, setLocal] = useState<boolean | null>(null);
@@ -2170,6 +2171,7 @@ function TikTokPlayer({ id, cover, url }: { id: string; cover: string; url: stri
         </button>}
     </div>
     <div className="lv-tiktok-rail">
+      {extra}
       {local && <button type="button" onClick={openTikTok} title="Ver en TikTok" aria-label="Ver en TikTok"><TikTokIcon size={17} /></button>}
       <button type="button" onClick={copy} title={copied ? "Enlace copiado" : "Copiar enlace"} aria-label="Copiar enlace">{copied ? <Check size={17} /> : <Link2 size={17} />}</button>
     </div>

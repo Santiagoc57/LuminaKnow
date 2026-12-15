@@ -3420,3 +3420,13 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-tweet-video-poster:hover .lv-tweet-play { transform: scale(1.06); background: var(--accent, #e75e3a); }
 .lv-tweet-video-poster small { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 5px 11px; border-radius: 99px; background: rgba(20,18,15,.62); color: #fff; font-size: 12px; white-space: nowrap; }
 .lv-tweet-video { background: #000; max-height: 78vh; }
+
+/* Varita pegada a la última palabra del título, tamaño medio. */
+.lv-title-row > strong .lv-propose-wand { display: inline-grid; width: 22px; height: 22px; margin: 0; vertical-align: -3px; box-shadow: 0 1px 4px rgba(231, 94, 58, .28); }
+/* La franja azul del post de X va recta de borde a borde (antes se curvaba y parecía cortada en las esquinas). */
+.lv-tweet-stage .lv-tweets { border-radius: 0 0 6px 6px; }
+/* ✓ «Ya lo vi» arriba de los botones de la fuente. */
+.lv-consume-rail { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); display: grid; place-items: center; cursor: pointer; transition: transform .12s, background .12s; }
+.lv-consume-rail:hover { transform: scale(1.06); }
+.lv-consume-rail.on { background: var(--accent, #e75e3a); border-color: var(--accent, #e75e3a); color: #fff; }
+.lv-source-links .lv-consume-rail.on, .lv-tiktok-rail .lv-consume-rail.on { background: var(--accent, #e75e3a); border-color: var(--accent, #e75e3a); color: #fff; }
