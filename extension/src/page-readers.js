@@ -99,6 +99,15 @@
     return [...article.querySelectorAll(selector)].filter((element) => { const inner = element.closest("article"); return !inner || inner === article; });
   }
 
+  const X_CHROME = /^(traducido del .+|translated from .+|mostrar original|show original|mostrar traducción|show translation|califica esta traducción.*|rate this translation.*|mostrar más|show more|ver más|·)$/i;
+  function articleText(article, skip) {
+    const blocks = own(article, "div, span").filter((block) => !block.querySelector('[role="group"], article, img[src*="profile_images"], time, video')
+      && !block.closest('[role="group"], button, [data-testid="User-Name"]'));
+    const best = blocks.map((block) => block.innerText || "").sort((a, b) => b.length - a.length)[0] || "";
+    const drop = new Set(skip.filter(Boolean).map((line) => line.trim()));
+    return clean(best.split("\n").filter((line) => !drop.has(line.trim()) && !X_CHROME.test(line.trim())).join("\n"));
+  }
+
   function readTweetArticle(article) {
     const links = own(article, 'a[href*="/status/"]');
     // El enlace propio del post es el de la hora; un post citado sin <article> propio también trae enlaces /status/.
@@ -130,13 +139,16 @@
     const textBox = [...own(article, '[data-testid="tweetText"]'), ...own(article, "div[lang]")].find((box) => clean(box.innerText || "").length > 0)
       || own(article, 'div[dir="auto"], span[dir="auto"]').filter((box) => !box.closest('[data-testid="User-Name"], a, button, [role="group"]') && !/^@\w+$/.test(clean(box.innerText || ""))).sort((a, b) => (b.innerText || "").length - (a.innerText || "").length)[0];
     const avatar = article.querySelector('[data-testid="Tweet-User-Avatar"] img, .x-avatar img, img[src*="profile_images"]');
+    let text = clean(textBox?.innerText || "");
+    // Último recurso (X nuevo con el post traducido): el bloque con más texto que no sea la cabecera ni los botones.
+    if (!text) text = articleText(article, [name, handle && `@${handle}`]);
     return {
       externalId: (url.match(/status\/(\d+)/) || [])[1] || "",
       url: url.replace(/\/(photo|video|analytics)\/.*$/, ""),
       authorName: name,
       authorHandle: handle,
       avatarUrl: httpUrl(avatar?.src || ""),
-      text: clean(textBox?.innerText || ""),
+      text,
       publishedAt: own(article, "time")[0]?.getAttribute("datetime") || "",
       previewUrl: photos[0] || poster,
       photos,
@@ -184,7 +196,7 @@
 
   // «Con comentarios»: el post, su hilo y las respuestas de otros. X solo tiene en la página lo que está cerca de
   // la pantalla, así que se baja poco a poco juntando lo leído y al final se vuelve a donde estabas.
-  async function collectXConversation(documentRef, { maxReplies = 40, steps = 10 } = {}) {
+  async function collectXConversation(documentRef, { maxReplies = 50, steps = 14 } = {}) {
     const id = (location.pathname.match(/status\/(\d+)/) || [])[1];
     if (!id) return null;
     const seen = new Map();

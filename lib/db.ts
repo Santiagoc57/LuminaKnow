@@ -194,6 +194,8 @@ function migrateDiscovery(db: Database.Database) {
   if (!columns.has("link_status")) db.exec("ALTER TABLE videos ADD COLUMN link_status TEXT");
   if (!columns.has("link_checked_at")) db.exec("ALTER TABLE videos ADD COLUMN link_checked_at TEXT");
   if (!columns.has("snapshot_saved_at")) db.exec("ALTER TABLE videos ADD COLUMN snapshot_saved_at TEXT");
+  // Qué muestra la tarjeta del mosaico: '' (lo de siempre), 'image' o 'text' (elegido por ti).
+  if (!columns.has("card_display")) db.exec("ALTER TABLE videos ADD COLUMN card_display TEXT NOT NULL DEFAULT ''");
   db.exec("CREATE TABLE IF NOT EXISTS local_vectors (unit_id TEXT PRIMARY KEY, video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE, text_hash TEXT NOT NULL, vector BLOB NOT NULL)");
   db.exec(`
     CREATE TABLE IF NOT EXISTS smart_spaces (

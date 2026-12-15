@@ -35,7 +35,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   try {
     const profile = await requireProfile();
     const { id } = await context.params;
-    const body = z.object({ action: z.enum(["retry", "regenerate_metadata", "archive", "unarchive", "keep", "consume", "unconsume", "pin", "unpin", "retitle"]).optional(), title: z.string().trim().max(200).optional() }).parse(await request.json());
+    const body = z.object({ action: z.enum(["retry", "regenerate_metadata", "archive", "unarchive", "keep", "consume", "unconsume", "pin", "unpin", "retitle"]).optional(), title: z.string().trim().max(200).optional(), cardDisplay: z.enum(["", "image", "text"]).optional() }).parse(await request.json());
     if (body.title !== undefined) {
       if (!body.title) throw new Error("El título no puede estar vacío.");
       const previous = getDb().prepare("SELECT COALESCE(NULLIF(custom_title, ''), title) AS title FROM videos WHERE id = ?").get(id) as { title: string } | undefined;
@@ -43,6 +43,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       getDb().prepare("UPDATE videos SET custom_title = ?, updated_at = ? WHERE id = ?").run(body.title, new Date().toISOString(), id);
       renameLinksEverywhere(previous.title, body.title, profile.id);
       refreshVideoSearch(id);
+      return NextResponse.json({ ok: true });
+    }
+    if (body.cardDisplay !== undefined) {
+      const result = getDb().prepare("UPDATE videos SET card_display = ?, updated_at = ? WHERE id = ?").run(body.cardDisplay, new Date().toISOString(), id);
+      if (!result.changes) return NextResponse.json({ error: "Fuente no encontrada." }, { status: 404 });
       return NextResponse.json({ ok: true });
     }
     if (body.action === "pin") { addToShelf(id); return NextResponse.json({ ok: true }); }

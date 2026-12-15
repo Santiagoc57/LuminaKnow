@@ -50,6 +50,7 @@ import { Headphones,
   Sparkles,
   Tag,
   Trash2,
+  Type,
   WandSparkles,
   X,
   Cpu,
@@ -124,6 +125,11 @@ function SiteIcon({ video }: { video: AppVideo }) {
 function sourceText(video: AppVideo) {
   if (video.sourceType === "note") return notePreview(video.note?.content ?? "", video.title);
   return video.summary?.sourceTranslation || video.sourceItems.map((item) => item.text.trim()).filter(Boolean).join("\n\n") || video.description || "";
+}
+
+// Publicaciones con imagen y texto (X, Reddit): tú eliges cuál de los dos sale en la tarjeta.
+function hasCardChoice(video: AppVideo) {
+  return (video.sourceType === "x" || video.sourceType === "reddit") && Boolean(sourceArtwork(video)) && Boolean(sourceText(video).trim());
 }
 
 function sourcePreview(video: AppVideo) {
@@ -1032,6 +1038,11 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
   return <aside className="lv-insight">
     <header>
       <div className="lv-title-row"><strong>{video.title}</strong>{!isNote && !isPalette && <button className="lv-propose-wand" disabled={busy} onClick={() => void patch("retitle")} title="Proponer título: la IA propone uno según para qué sirve esto" aria-label="Proponer título"><WandSparkles size={14} className={busy ? "spin" : ""} /></button>}</div>
+      {hasCardChoice(video) && <div className="lv-card-choice" role="radiogroup" aria-label="Qué se ve en la tarjeta">
+        <span>En la tarjeta</span>
+        <button type="button" role="radio" aria-checked={video.cardDisplay !== "text"} className={video.cardDisplay !== "text" ? "on" : ""} disabled={busy} onClick={() => void act(() => readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ cardDisplay: "image" }) }))}><ImageIcon size={12} /> Imagen</button>
+        <button type="button" role="radio" aria-checked={video.cardDisplay === "text"} className={video.cardDisplay === "text" ? "on" : ""} disabled={busy} onClick={() => void act(() => readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ cardDisplay: "text" }) }))}><Type size={12} /> Texto</button>
+      </div>}
       <small title={`Guardado el ${new Date(video.createdAt).toLocaleDateString("es")}`}>{savedAgo(video.createdAt)}{!video.url.startsWith("local://") && !linksBesidePlayer && <> · <a href={video.url} target="_blank" rel="noreferrer">{sourceHost(video)}</a></>}</small>
     </header>
     {isImage ? <ImageSummary video={video} busy={busy} onRegenerate={() => void patch("retry")} /> : isNote || isPalette ? null : summary ? <section className={`lv-tldr ${expanded ? "open" : ""}`}>
@@ -1442,7 +1453,7 @@ export function MosaicCard({ video, onOpen, selected = false, selecting = false,
   const [useOriginal, setUseOriginal] = useState(false);
   const [slide, setSlide] = useState(0);
   const gallery = galleryOf(video);
-  const artwork = artFailed ? "" : gallery.length ? gallery[slide % gallery.length] : sourceArtwork(video);
+  const artwork = artFailed || (video.cardDisplay === "text" && hasCardChoice(video)) ? "" : gallery.length ? gallery[slide % gallery.length] : sourceArtwork(video);
   // Miniatura WebP guardada en el Mac (rápida y a salvo de enlaces rotos); si falla, la imagen original.
   const tileImage = !gallery.length && artwork && artwork === video.thumbnailUrl && !useOriginal ? `/api/thumb/${video.id}?w=640&v=${encodeURIComponent(artwork.slice(-24))}` : artwork;
   const text = sourceText(video);
@@ -1634,6 +1645,7 @@ function TileMenu({ menu, catalog, spaces, onClose, onChanged, onOpen, onVibe, o
       <hr />
       {video.sourceType === "image" && (video.visual?.colors ?? []).length >= 2 && <button role="menuitem" onClick={() => void run(() => readJson(`/api/videos/${video.id}/palette`, { method: "POST" }), "Paleta guardada.")}><Palette size={14} /> Sacar paleta</button>}
       {video.sourceType === "image" && <button role="menuitem" onClick={() => copy(() => copyImageToClipboard(video.thumbnailUrl), "Imagen copiada.")}><Copy size={14} /> Copiar imagen</button>}
+      {hasCardChoice(video) && <button role="menuitem" onClick={() => void run(() => readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ cardDisplay: video.cardDisplay === "text" ? "image" : "text" }) }))}>{video.cardDisplay === "text" ? <><ImageIcon size={14} /> Mostrar la imagen en la tarjeta</> : <><Type size={14} /> Mostrar el texto en la tarjeta</>}</button>}
       {text && <button role="menuitem" onClick={() => copy(() => navigator.clipboard.writeText(text), "Texto copiado.")}><Copy size={14} /> Copiar texto</button>}
       {!isLocal && <button role="menuitem" onClick={() => copy(() => navigator.clipboard.writeText(video.url), "Enlace copiado.")}><Copy size={14} /> Copiar enlace</button>}
       {!isLocal && <a role="menuitem" href={video.url} target="_blank" rel="noreferrer" onClick={onClose}><ExternalLink size={14} /> Abrir original</a>}

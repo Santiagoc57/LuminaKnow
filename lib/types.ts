@@ -215,6 +215,8 @@ export type AppVideo = {
   snapshotSavedAt?: string | null;
   linkStatus?: string | null;
   topPosition?: number | null;
+  // Qué muestra la tarjeta: lo de siempre, la imagen o el texto.
+  cardDisplay?: "" | "image" | "text";
   createdAt: string;
   updatedAt: string;
   addedByName: string;

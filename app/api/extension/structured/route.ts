@@ -40,6 +40,8 @@ const schema = z.object({
   clip: z.string().trim().max(10_000).default(""),
   tagCatalogKeys: z.array(z.string().trim().max(100)).max(5).default([]),
   analyze: z.boolean().default(true),
+  // Lo que eliges en la extensión para la tarjeta: la imagen o el texto del post.
+  cardDisplay: z.enum(["", "image", "text"]).catch("").default(""),
 });
 
 function identity(data: z.infer<typeof schema>) {
@@ -107,6 +109,7 @@ export async function POST(request: Request) {
           avatarUrl: item.avatarUrl, depth: item.depth, kind: index === 0 ? kindLabel : "reply", parentTitle: data.parentTitle, parentUrl: data.parentUrl, capturedBy: "extension",
         }), now));
       }
+      if (data.cardDisplay) db.prepare("UPDATE videos SET card_display = ? WHERE id = ?").run(data.cardDisplay, id);
       if (jobId) db.prepare("INSERT INTO jobs(id, video_id, kind, status, created_at, updated_at) VALUES(?, ?, ?, 'queued', ?, ?)").run(jobId, id, fetchFromX ? "x-metadata" : "local-items", now, now);
     })();
     assignEarlyTags(id, tagIds, { analysisQueued: Boolean(jobId), fromExtension: true });

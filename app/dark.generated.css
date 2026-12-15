@@ -1057,6 +1057,7 @@ html[data-theme="dark"] .lv-space-suggest button { background: hsl(20 18% 18%); 
 html[data-theme="dark"] .lv-space-suggest button:hover { background: hsl(19 18% 17%); }
 html[data-theme="dark"] .lv-tweet-replies { border-top: 1px solid hsl(40 3% 24%); background: hsl(40 5% 19%); }
 html[data-theme="dark"] .lv-tweet-replies .lv-tweet { border-top: 1px solid hsl(40 3% 25%); }
+html[data-theme="dark"] .lv-card-choice button.on { background: hsl(0 0% 20%); }
 
 /* «ESC para cerrar» va sobre el fondo oscuro del modal: blanco también en modo oscuro. */
 html[data-theme="dark"] .lv-modal-esc { color: rgba(255,255,255,.82); }

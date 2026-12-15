@@ -3383,3 +3383,9 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-tile-quote, .lv-tile-title { position: relative; }
 /* El desvanecido solo se ve si el texto llega al tope (en una tarjeta corta queda fuera y no se dibuja). */
 .lv-tile-quote::after, .lv-tile-title::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100cqw * 16 / 9 - 60px); height: 60px; background: inherit; -webkit-mask-image: linear-gradient(transparent, #000 85%); mask-image: linear-gradient(transparent, #000 85%); pointer-events: none; }
+
+/* Detalle: elegir si la tarjeta del mosaico muestra la imagen o el texto del post. */
+.lv-card-choice { display: inline-flex; align-items: center; gap: 4px; justify-self: start; padding: 2px; border-radius: 999px; background: rgba(0,0,0,.05); font-size: 11.5px; }
+.lv-card-choice > span { padding: 0 6px 0 8px; color: var(--muted); }
+.lv-card-choice button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.lv-card-choice button.on { background: #fff; color: var(--accent, #e75e3a); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.1); }

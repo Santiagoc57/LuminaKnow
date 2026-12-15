@@ -407,7 +407,7 @@ async function dialogSave(tab, message) {
   const payload = message.payload;
   if (payload?.type) {
     let result;
-    if (payload.type === "LUMINA_SAVE_STRUCTURED") result = await captureStructured(payload.data, { mode, tags });
+    if (payload.type === "LUMINA_SAVE_STRUCTURED") result = await captureStructured(message.cardDisplay ? { ...payload.data, cardDisplay: message.cardDisplay } : payload.data, { mode, tags });
     else if (payload.type === "LUMINA_SAVE_LINK") result = await capture(linkMetadata(payload.url, payload.title), mode, { tags });
     else if (payload.type === "LUMINA_SAVE_IMAGE") result = await saveImage(payload.srcUrl, payload.pageUrl, payload.title);
     else throw new Error("No se reconoce qué guardar.");

@@ -175,6 +175,10 @@
     .dlg-foot { display: flex; align-items: center; gap: 12px; padding: 12px 18px 16px; border-top: 1px solid #efe9e2; }
     .dlg-foot label { flex: 1; display: flex; align-items: center; gap: 7px; color: #4b4540; font-size: 12.5px; cursor: pointer; }
     .dlg-foot input { width: 16px; height: 16px; accent-color: #e75e3a; }
+    .dlg-card-choice { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 2px; border-radius: 999px; background: #f1ede8; font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .dlg-card-choice span { padding: 0 6px 0 8px; color: #8a837b; }
+    .dlg-card-choice button { all: unset; padding: 3px 10px; border-radius: 999px; color: #6f6a62; cursor: pointer; }
+    .dlg-card-choice button.on { background: #fff; color: #e75e3a; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
     .dlg-options { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 14px; }
     .dlg-options label { flex: none; }
     .dlg-save { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 22px; border: 0; border-radius: 99px; background: #e75e3a; color: #fff; font-size: 14.5px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(231,94,58,.35); }
@@ -588,39 +592,7 @@
         void openSaveDialog({ kind: "tweet", element: article });
       });
       bar.append(button);
-      // En la página del post: un segundo botón que guarda de una vez el post con sus comentarios (sin abrir el diálogo).
-      const pageId = (location.pathname.match(/\/status\/(\d+)/) || [])[1];
-      if (pageId && !bar.querySelector(".lumina-tweet-replies") && (globalThis.LuminaPage.readTweet(article)?.url || "").includes(`/status/${pageId}`)) bar.append(repliesButton(article));
     });
-  }
-
-  function commentIcon() {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2.2"); svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round"); svg.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", "M7.9 20A9 9 0 1 0 4 16.1L2 22Z");
-    svg.append(path);
-    return svg;
-  }
-  // Solo el globito naranja, como los demás iconos de la barra de X.
-  // Abre el diálogo de siempre (etiquetas, espacio, nota) con «Con comentarios» ya marcado.
-  function repliesButton(article) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "lumina-tweet-replies";
-    button.title = "Guardar en Lúmina con los comentarios";
-    button.setAttribute("aria-label", "Guardar en Lúmina con los comentarios");
-    const bubble = commentIcon();
-    button.append(bubble);
-    button.style.cssText = "all: unset; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 999px; color: #e75e3a; cursor: pointer; flex: none;";
-    bubble.style.cssText = "width: 18px; height: 18px; display: block; flex: none;";
-    button.addEventListener("mouseenter", () => { button.style.background = "rgba(231,94,58,.12)"; });
-    button.addEventListener("mouseleave", () => { button.style.background = "transparent"; });
-    button.addEventListener("click", (event) => {
-      event.preventDefault(); event.stopPropagation();
-      void openSaveDialog({ kind: "tweet", element: article }, { withReplies: true });
-    });
-    return button;
   }
 
   // ---------- YouTube: botón «Lúmina» junto a Me gusta / Compartir (videos y Shorts) ----------
@@ -829,13 +801,17 @@
     return null;
   }
 
+  // «Con comentarios» recuerda lo último que elegiste.
+  let rememberedReplies = false;
+  api.storage.local.get({ xWithReplies: false }).then((config) => { rememberedReplies = Boolean(config.xWithReplies); }).catch(() => {});
+
   async function openSaveDialog(target, options = {}) {
     if (dialogState) { closeDialog(); return; }
     if (insideLumina) { showToast({ error: "Ya estás en Lúmina: aquí no hace falta guardar." }); return; }
     const item = itemFor(target);
     if (target && !item && payloadFor(target).type !== "LUMINA_SAVE_PAGE") { showToast({ error: "No encontramos qué guardar aquí." }); return; }
     const metadata = item ? { url: item.url, title: item.title, imageUrl: item.imageUrl, siteName: item.siteName, description: "" } : globalThis.LuminaShared.pageMetadata(document, location);
-    dialogState = { item, selected: new Set(), suggested: [], catalog: [], boardId: "", boards: [], loading: true, existing: null, analyze: true, metadata, title: metadata.title || document.title, titleEdited: false, suggestedSpace: null, withReplies: Boolean(options.withReplies) };
+    dialogState = { item, selected: new Set(), suggested: [], catalog: [], boardId: "", boards: [], loading: true, existing: null, analyze: true, metadata, title: metadata.title || document.title, titleEdited: false, suggestedSpace: null, withReplies: Boolean(options.withReplies) || rememberedReplies, cardDisplay: "" };
     renderDialog();
     dialogRoot.className = "dlg-backdrop show enter";
     setTimeout(() => dialogRoot.classList.remove("enter"), 250);
@@ -941,6 +917,19 @@
 
     if (state.error) body.append(textNode("p", state.error, "dlg-error"));
     else if (state.offline) body.append(textNode("p", "Lúmina no está abierta: se guarda aquí y se enviará sola cuando la abras.", "dlg-offline"));
+    // Post con imagen y texto: tú eliges qué se ve en la tarjeta de Lúmina.
+    if (!state.existing && state.item?.payload?.type === "LUMINA_SAVE_STRUCTURED" && state.item.imageUrl && state.item.text) {
+      const choice = document.createElement("div");
+      choice.className = "dlg-card-choice";
+      choice.append(textNode("span", "En la tarjeta"));
+      for (const [value, label] of [["image", "Imagen"], ["text", "Texto"]]) {
+        const option = textNode("button", label, (state.cardDisplay || "image") === value ? "on" : "");
+        option.type = "button";
+        option.addEventListener("click", () => { state.cardDisplay = value; renderDialog(); });
+        choice.append(option);
+      }
+      body.append(choice);
+    }
     // Etiquetas
     const tagsSection = document.createElement("section");
     if (state.existing) {
@@ -1078,7 +1067,7 @@
     const replies = document.createElement("label");
     const replyBox = document.createElement("input");
     replyBox.type = "checkbox"; replyBox.checked = Boolean(state.withReplies);
-    replyBox.addEventListener("change", () => { state.withReplies = replyBox.checked; });
+    replyBox.addEventListener("change", () => { state.withReplies = replyBox.checked; rememberedReplies = replyBox.checked; api.storage.local.set({ xWithReplies: replyBox.checked }).catch(() => {}); });
     replies.title = "Guarda también las respuestas que X tiene cargadas en esta página";
     replies.style.flex = "none";
     replies.append(replyBox, document.createTextNode("Con comentarios"));
@@ -1115,7 +1104,7 @@
     const title = state.titleEdited || (!state.existing && state.title !== (state.metadata.title || document.title)) ? state.title.trim().slice(0, 200) : "";
     if (state.existing && !conversation) result = await send({ type: "LUMINA_DIALOG_EXTRA", id: state.existing.id, boardId: state.boardId, note, title: state.titleEdited ? title : "", tagKeys: [...state.selected] }).catch((error) => ({ error: error?.message }));
     else {
-      result = await send({ type: "LUMINA_DIALOG_SAVE", payload: conversation || state.item?.payload || null, tagKeys: [...state.selected], boardId: state.boardId, note, analyze: state.analyze, title: state.titleEdited ? title : "" }).catch((error) => ({ error: error?.message }));
+      result = await send({ type: "LUMINA_DIALOG_SAVE", payload: conversation || state.item?.payload || null, tagKeys: [...state.selected], boardId: state.boardId, note, analyze: state.analyze, title: state.titleEdited ? title : "", cardDisplay: state.cardDisplay || "" }).catch((error) => ({ error: error?.message }));
     }
     if (!dialogState) return;
     dialogRoot.style.visibility = "";

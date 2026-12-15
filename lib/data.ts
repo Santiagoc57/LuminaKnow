@@ -3,7 +3,7 @@ import { listHighlights } from "./highlights";
 import type { Highlight } from "./types";
 
 // Columnas para listados: todo menos la transcripción completa (pesada y no se usa en las tarjetas).
-const LIST_COLUMNS = "v.id, v.youtube_id, v.url, v.title, v.channel, v.thumbnail_url, v.duration_seconds, v.description, v.source_language, v.output_language, v.status, v.summary_json, v.transcript_source, v.error, v.added_by, v.created_at, v.updated_at, v.ready_at, v.custom_title, v.source_type, v.source_published_at, v.thread_status, v.archived_at, v.resurfaced_at, v.consumed_at, v.top_position, v.link_status, v.link_checked_at, v.snapshot_saved_at";
+const LIST_COLUMNS = "v.id, v.youtube_id, v.url, v.title, v.channel, v.thumbnail_url, v.duration_seconds, v.description, v.source_language, v.output_language, v.status, v.summary_json, v.transcript_source, v.error, v.added_by, v.created_at, v.updated_at, v.ready_at, v.custom_title, v.source_type, v.source_published_at, v.thread_status, v.archived_at, v.resurfaced_at, v.consumed_at, v.top_position, v.link_status, v.link_checked_at, v.snapshot_saved_at, v.card_display";
 import visionLabels from "./vision-labels-es.json";
 import type { AppVideo, LibraryCollection, SourceItem, SourceType } from "./types";
 import { safeJson } from "./utils";
@@ -33,6 +33,7 @@ type VideoRow = {
   snapshot_saved_at?: string | null;
   link_status?: string | null;
   top_position: number | null;
+  card_display?: string;
   created_at: string;
   updated_at: string;
   added_by_name: string;
@@ -296,6 +297,7 @@ function hydrateVideo(row: VideoRow, full = false, relations?: Relations): AppVi
     snapshotSavedAt: row.snapshot_saved_at ?? null,
     linkStatus: row.link_status ?? null,
     topPosition: row.top_position ?? null,
+    cardDisplay: row.card_display === "image" || row.card_display === "text" ? row.card_display : "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     addedByName: row.added_by_name,
