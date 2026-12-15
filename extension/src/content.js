@@ -590,7 +590,7 @@
       bar.append(button);
       // En la página del post: un segundo botón que guarda de una vez el post con sus comentarios (sin abrir el diálogo).
       const pageId = (location.pathname.match(/\/status\/(\d+)/) || [])[1];
-      if (pageId && !bar.querySelector(".lumina-tweet-replies") && (globalThis.LuminaPage.readTweet(article)?.url || "").includes(`/status/${pageId}`)) bar.append(repliesButton());
+      if (pageId && !bar.querySelector(".lumina-tweet-replies") && (globalThis.LuminaPage.readTweet(article)?.url || "").includes(`/status/${pageId}`)) bar.append(repliesButton(article));
     });
   }
 
@@ -602,38 +602,34 @@
     svg.append(path);
     return svg;
   }
-  function repliesButton() {
+  // Botón doble: a la izquierda el logo de Lúmina sobre naranja, a la derecha el globito naranja sobre blanco.
+  // Abre el diálogo de siempre (etiquetas, espacio, nota) con «Con comentarios» ya marcado.
+  function repliesButton(article) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "lumina-tweet-replies";
     button.title = "Guardar en Lúmina con los comentarios";
     button.setAttribute("aria-label", "Guardar en Lúmina con los comentarios");
+    const left = document.createElement("span");
+    const badge = document.createElement("span");
     const logo = mark();
+    badge.append(logo);
+    left.append(badge);
+    const right = document.createElement("span");
     const bubble = commentIcon();
-    button.append(logo, bubble);
-    const idle = "all: unset; display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 10px 0 8px; border-radius: 999px; background: #e75e3a; color: #fff; cursor: pointer; box-shadow: 0 2px 6px rgba(231,94,58,.3);";
-    button.style.cssText = idle;
-    logo.style.cssText = "width: 18px; height: 18px; display: block; flex: none;";
-    logo.querySelectorAll("circle")[1]?.setAttribute("fill", "#fff");
+    right.append(bubble);
+    button.append(left, right);
+    button.style.cssText = "all: unset; display: inline-flex; align-items: stretch; height: 28px; border: 1.5px solid #e75e3a; border-radius: 999px; overflow: hidden; cursor: pointer; box-shadow: 0 2px 6px rgba(231,94,58,.25); flex: none;";
+    left.style.cssText = "display: inline-flex; align-items: center; justify-content: center; padding: 0 6px 0 7px; background: #e75e3a;";
+    badge.style.cssText = "display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #3a3632;";
+    logo.style.cssText = "width: 15px; height: 15px; display: block; flex: none;";
+    right.style.cssText = "display: inline-flex; align-items: center; justify-content: center; padding: 0 8px 0 6px; background: #fff; color: #e75e3a;";
     bubble.style.cssText = "width: 14px; height: 14px; display: block; flex: none;";
-    button.addEventListener("mouseenter", () => { button.style.filter = "brightness(1.08)"; });
-    button.addEventListener("mouseleave", () => { button.style.filter = ""; });
-    button.addEventListener("click", async (event) => {
+    button.addEventListener("mouseenter", () => { button.style.filter = "brightness(1.05)"; button.style.boxShadow = "0 3px 10px rgba(231,94,58,.4)"; });
+    button.addEventListener("mouseleave", () => { button.style.filter = ""; button.style.boxShadow = "0 2px 6px rgba(231,94,58,.25)"; });
+    button.addEventListener("click", (event) => {
       event.preventDefault(); event.stopPropagation();
-      if (button.dataset.busy) return;
-      if (insideLumina) return;
-      button.dataset.busy = "1";
-      button.style.opacity = ".65";
-      button.title = "Leyendo comentarios…";
-      const data = await globalThis.LuminaPage.collectXConversation(document).catch(() => null);
-      const result = data
-        ? await send({ type: "LUMINA_SAVE_STRUCTURED", data }).catch((error) => ({ error: error?.message || "Lúmina no respondió." }))
-        : { error: "No encontramos el post en esta página." };
-      delete button.dataset.busy;
-      button.style.opacity = "";
-      button.title = "Guardar en Lúmina con los comentarios";
-      if (!result?.error && !result?.queued && result) result.title = `${result.title || data.title} · con ${data.replies || 0} ${data.replies === 1 ? "comentario" : "comentarios"}`;
-      showToast(result);
+      void openSaveDialog({ kind: "tweet", element: article }, { withReplies: true });
     });
     return button;
   }
@@ -844,13 +840,13 @@
     return null;
   }
 
-  async function openSaveDialog(target) {
+  async function openSaveDialog(target, options = {}) {
     if (dialogState) { closeDialog(); return; }
     if (insideLumina) { showToast({ error: "Ya estás en Lúmina: aquí no hace falta guardar." }); return; }
     const item = itemFor(target);
     if (target && !item && payloadFor(target).type !== "LUMINA_SAVE_PAGE") { showToast({ error: "No encontramos qué guardar aquí." }); return; }
     const metadata = item ? { url: item.url, title: item.title, imageUrl: item.imageUrl, siteName: item.siteName, description: "" } : globalThis.LuminaShared.pageMetadata(document, location);
-    dialogState = { item, selected: new Set(), suggested: [], catalog: [], boardId: "", boards: [], loading: true, existing: null, analyze: true, metadata, title: metadata.title || document.title, titleEdited: false, suggestedSpace: null };
+    dialogState = { item, selected: new Set(), suggested: [], catalog: [], boardId: "", boards: [], loading: true, existing: null, analyze: true, metadata, title: metadata.title || document.title, titleEdited: false, suggestedSpace: null, withReplies: Boolean(options.withReplies) };
     renderDialog();
     dialogRoot.className = "dlg-backdrop show enter";
     setTimeout(() => dialogRoot.classList.remove("enter"), 250);
@@ -869,7 +865,7 @@
       if (!dialogState) return;
       if (reply?.error) { dialogState.error = reply.error; renderDialog(); return; }
       dialogState = null;
-      return openSaveDialog(target);
+      return openSaveDialog(target, options);
     }
     dialogState.offline = Boolean(context.offline);
     Object.assign(dialogState, { metadata: context.metadata || metadata, catalog: context.catalog || [], suggested: context.suggested || [], existing: context.existing, analyze: context.defaultMode !== "save", boards: (boards?.boards || []).slice(0, 30), recentIds: boards?.recentIds || [], suggestedSpace: context.suggestedSpace || null, similar: context.similar || [] });
@@ -1060,6 +1056,7 @@
       const spacer = document.createElement("label");
       spacer.append(open);
       foot.append(spacer);
+      if (xConversationAvailable(state)) foot.append(repliesToggle(state));
     } else {
       const analyze = document.createElement("label");
       const box = document.createElement("input");
@@ -1069,13 +1066,7 @@
       if (xConversationAvailable(state)) {
         const options = document.createElement("div");
         options.className = "dlg-options";
-        const replies = document.createElement("label");
-        const replyBox = document.createElement("input");
-        replyBox.type = "checkbox"; replyBox.checked = Boolean(state.withReplies);
-        replyBox.addEventListener("change", () => { state.withReplies = replyBox.checked; });
-        replies.title = "Guarda también las respuestas que X tiene cargadas en esta página";
-        replies.append(replyBox, document.createTextNode("Con comentarios"));
-        options.append(analyze, replies);
+        options.append(analyze, repliesToggle(state));
         foot.append(options);
       } else foot.append(analyze);
     }
@@ -1094,6 +1085,17 @@
     if (restoreInput) dialog.querySelector(".dlg-add input")?.focus();
   }
 
+  function repliesToggle(state) {
+    const replies = document.createElement("label");
+    const replyBox = document.createElement("input");
+    replyBox.type = "checkbox"; replyBox.checked = Boolean(state.withReplies);
+    replyBox.addEventListener("change", () => { state.withReplies = replyBox.checked; });
+    replies.title = "Guarda también las respuestas que X tiene cargadas en esta página";
+    replies.style.flex = "none";
+    replies.append(replyBox, document.createTextNode("Con comentarios"));
+    return replies;
+  }
+
   // «Con comentarios» solo tiene sentido en la página de un post de X y para ese mismo post.
   function xConversationAvailable(state) {
     if (!/^(www\.)?(x|twitter)\.com$/.test(location.hostname)) return false;
@@ -1109,7 +1111,8 @@
     renderDialog();
     // «Con comentarios»: se baja por la página juntando las respuestas antes de guardar.
     let conversation = null;
-    if (!state.existing && state.withReplies && xConversationAvailable(state)) {
+    // (También si ya estaba guardado: la copia nueva con más comentarios reemplaza a la anterior.)
+    if (state.withReplies && xConversationAvailable(state)) {
       state.saving = "replies";
       renderDialog();
       const data = await globalThis.LuminaPage.collectXConversation(document).catch(() => null);
@@ -1121,7 +1124,7 @@
     const note = (state.note || "").trim();
     let result;
     const title = state.titleEdited || (!state.existing && state.title !== (state.metadata.title || document.title)) ? state.title.trim().slice(0, 200) : "";
-    if (state.existing) result = await send({ type: "LUMINA_DIALOG_EXTRA", id: state.existing.id, boardId: state.boardId, note, title: state.titleEdited ? title : "", tagKeys: [...state.selected] }).catch((error) => ({ error: error?.message }));
+    if (state.existing && !conversation) result = await send({ type: "LUMINA_DIALOG_EXTRA", id: state.existing.id, boardId: state.boardId, note, title: state.titleEdited ? title : "", tagKeys: [...state.selected] }).catch((error) => ({ error: error?.message }));
     else {
       result = await send({ type: "LUMINA_DIALOG_SAVE", payload: conversation || state.item?.payload || null, tagKeys: [...state.selected], boardId: state.boardId, note, analyze: state.analyze, title: state.titleEdited ? title : "" }).catch((error) => ({ error: error?.message }));
     }

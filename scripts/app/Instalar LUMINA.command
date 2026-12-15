@@ -28,7 +28,9 @@ mkdir -p data
 
 # La app.
 rm -rf "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app"
-ditto "$CLOUD/LUMINA.app" "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app"
+# La plantilla vive en una carpeta .noindex para que Spotlight no muestre dos LUMINA (antes estaba suelta en iCloud).
+TEMPLATE="$CLOUD/instalador.noindex/LUMINA.app"; [ -d "$TEMPLATE" ] || TEMPLATE="$CLOUD/LUMINA.app"
+ditto "$TEMPLATE" "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app"
 /usr/libexec/PlistBuddy -c "Set :LuminaRoot $DEST" "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app/Contents/Info.plist"
 # macOS 14 y anteriores no redondean los iconos: se usa la versión ya redondeada.
 R="${LUMINA_APPS_DIR:-/Applications}/LUMINA.app/Contents/Resources"

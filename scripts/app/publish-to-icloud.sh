@@ -24,7 +24,12 @@ for tool in "vision/analyze.swift:lumina-vision" "audio/split.swift:lumina-audio
 done
 node -v > "$CLOUD/app/.node-version" 2>/dev/null || "$HOME/.local/node/bin/node" -v > "$CLOUD/app/.node-version"
 # La app y el instalador, listos para el otro Mac.
-[ -d /Applications/LUMINA.app ] && rsync -a --delete /Applications/LUMINA.app/ "$CLOUD/LUMINA.app/"
+# La plantilla de la app va en una carpeta .noindex: así Spotlight solo muestra la LUMINA de Aplicaciones.
+if [ -d /Applications/LUMINA.app ]; then
+  mkdir -p "$CLOUD/instalador.noindex"
+  rsync -a --delete /Applications/LUMINA.app/ "$CLOUD/instalador.noindex/LUMINA.app/"
+  [ -d "$CLOUD/instalador.noindex/LUMINA.app" ] && rm -rf "${CLOUD:?}/LUMINA.app"
+fi
 cp "$ROOT/scripts/app/Instalar LUMINA.command" "$CLOUD/Instalar LUMINA.command"
 chmod +x "$CLOUD/Instalar LUMINA.command"
 echo "$version" > "$CLOUD/app/.lumina-code-version"

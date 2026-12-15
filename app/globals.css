@@ -3376,3 +3376,10 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-tweet-replies .lv-tweet-avatar { transform: scale(.82); transform-origin: top left; }
 .lv-tweet-replies .lv-tweet-body p { font-size: 14px; line-height: 1.45; }
 .lv-tweet-replies .lv-tweet-media { max-height: 260px; object-fit: cover; }
+
+/* Ninguna tarjeta del mosaico pasa del alto de un TikTok (9:16): un post larguísimo se corta con un desvanecido. */
+.lv-tile { container-type: inline-size; }
+.lv-tile-art, .lv-tile-quote, .lv-tile-title { max-height: calc(100cqw * 16 / 9); overflow: hidden; }
+.lv-tile-quote, .lv-tile-title { position: relative; }
+/* El desvanecido solo se ve si el texto llega al tope (en una tarjeta corta queda fuera y no se dibuja). */
+.lv-tile-quote::after, .lv-tile-title::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100cqw * 16 / 9 - 60px); height: 60px; background: inherit; -webkit-mask-image: linear-gradient(transparent, #000 85%); mask-image: linear-gradient(transparent, #000 85%); pointer-events: none; }
