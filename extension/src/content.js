@@ -602,7 +602,7 @@
     svg.append(path);
     return svg;
   }
-  // Botón doble: a la izquierda el logo de Lúmina sobre naranja, a la derecha el globito naranja sobre blanco.
+  // Botón redondo blanco con el globito naranja.
   // Abre el diálogo de siempre (etiquetas, espacio, nota) con «Con comentarios» ya marcado.
   function repliesButton(article) {
     const button = document.createElement("button");
@@ -610,21 +610,10 @@
     button.className = "lumina-tweet-replies";
     button.title = "Guardar en Lúmina con los comentarios";
     button.setAttribute("aria-label", "Guardar en Lúmina con los comentarios");
-    const left = document.createElement("span");
-    const badge = document.createElement("span");
-    const logo = mark();
-    badge.append(logo);
-    left.append(badge);
-    const right = document.createElement("span");
     const bubble = commentIcon();
-    right.append(bubble);
-    button.append(left, right);
-    button.style.cssText = "all: unset; display: inline-flex; align-items: stretch; height: 28px; border: 1.5px solid #e75e3a; border-radius: 999px; overflow: hidden; cursor: pointer; box-shadow: 0 2px 6px rgba(231,94,58,.25); flex: none;";
-    left.style.cssText = "display: inline-flex; align-items: center; justify-content: center; padding: 0 6px 0 7px; background: #e75e3a;";
-    badge.style.cssText = "display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #3a3632;";
-    logo.style.cssText = "width: 15px; height: 15px; display: block; flex: none;";
-    right.style.cssText = "display: inline-flex; align-items: center; justify-content: center; padding: 0 8px 0 6px; background: #fff; color: #e75e3a;";
-    bubble.style.cssText = "width: 14px; height: 14px; display: block; flex: none;";
+    button.append(bubble);
+    button.style.cssText = "all: unset; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1.5px solid #e75e3a; border-radius: 50%; background: #fff; color: #e75e3a; cursor: pointer; box-shadow: 0 2px 6px rgba(231,94,58,.25); flex: none; box-sizing: border-box;";
+    bubble.style.cssText = "width: 15px; height: 15px; display: block; flex: none;";
     button.addEventListener("mouseenter", () => { button.style.filter = "brightness(1.05)"; button.style.boxShadow = "0 3px 10px rgba(231,94,58,.4)"; });
     button.addEventListener("mouseleave", () => { button.style.filter = ""; button.style.boxShadow = "0 2px 6px rgba(231,94,58,.25)"; });
     button.addEventListener("click", (event) => {
