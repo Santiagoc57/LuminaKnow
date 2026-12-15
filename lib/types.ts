@@ -23,6 +23,8 @@ export type Summary = {
   headline?: string;
   originalTitle?: string;
   cardSummary?: string;
+  // «¿Por qué me debería importar?»: lo que se ve al abrir el resumen.
+  whyItMatters?: string;
   sourceTranslation?: string;
   sections?: SummarySection[];
   keyPoints: KeyPoint[];

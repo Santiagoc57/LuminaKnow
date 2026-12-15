@@ -3430,3 +3430,37 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-consume-rail:hover { transform: scale(1.06); }
 .lv-consume-rail.on { background: var(--accent, #e75e3a); border-color: var(--accent, #e75e3a); color: #fff; }
 .lv-source-links .lv-consume-rail.on, .lv-tiktok-rail .lv-consume-rail.on { background: var(--accent, #e75e3a); border-color: var(--accent, #e75e3a); color: #fff; }
+
+/* Espacios, igual que las etiquetas. */
+.lv-space-chip { display: inline-flex; align-items: center; gap: 6px; }
+.lv-space-chip > i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.lv-space-chip > small { color: var(--muted); font-size: 10px; }
+/* «¿Por qué te debería importar?» al abrir el resumen. */
+.lv-why { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--soft-line); }
+.lv-why h4 { margin: 0 0 6px; color: var(--accent, #e75e3a); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.lv-why p { margin: 0; display: block !important; -webkit-line-clamp: unset !important; font-size: 13.5px; line-height: 1.55; color: #47443c; cursor: default; }
+.lv-why ul { margin-top: 4px !important; }
+
+/* Detalle de un post de X: el fondo azul claro sigue sin cortes del post al panel. */
+.lv-detail:has(.lv-tweet-stage), .lv-detail:has(.lv-tweet-stage) .lv-detail-content, .lv-tweet-stage { background: #e6eff9; }
+.lv-detail:has(.lv-tweet-stage) .lv-insight { background: #eef4fb; border-left-color: transparent; }
+.lv-detail:has(.lv-tweet-stage) .lv-insight footer, .lv-detail:has(.lv-tweet-stage) .lv-insight-footer { background: transparent; }
+
+/* Título de la tarjeta con el color principal de la marca. */
+.lv-tile.src-x .lv-tile-quote-title, .lv-tile.src-x .lv-tile-title strong { color: #1d9bf0; }
+.lv-tile.src-reddit .lv-tile-quote-title, .lv-tile.src-reddit .lv-tile-title strong { color: #ff4500; }
+.lv-tile.src-youtube .lv-tile-quote-title, .lv-tile.src-youtube .lv-tile-title strong { color: #ff0033; }
+.lv-tile.src-tiktok .lv-tile-quote-title, .lv-tile.src-tiktok .lv-tile-title strong { color: #fe2c55; }
+.lv-tile.src-substack .lv-tile-quote-title, .lv-tile.src-substack .lv-tile-title strong { color: #ff6719; }
+.lv-tile.src-pdf .lv-tile-quote-title, .lv-tile.src-pdf .lv-tile-title strong { color: #e2382c; }
+.lv-modal-card .lv-detail:has(.lv-tweet-stage) .lv-insight > header { background: linear-gradient(180deg, #dceaf8, #eef4fb); }
+.lv-detail:has(.lv-tweet-stage) .lv-insight .lv-tldr .lv-tldr-head > button:first-child, .lv-detail:has(.lv-tweet-stage) .lv-insight .lv-tldr .lv-regenerate { background: #eef4fb; }
+.lv-detail:has(.lv-tweet-stage) .lv-insight .lv-tldr { border-color: #d3e1f0; }
+.lv-detail:has(.lv-tweet-stage) .lv-insight footer.lv-actions { background: linear-gradient(to top, #eef4fb 78%, rgba(238,244,251,0)); }
+/* …y también el título que va debajo de las tarjetas con imagen. */
+.lv-tile.src-x .lv-tile-caption > span { color: #1d9bf0; }
+.lv-tile.src-reddit .lv-tile-caption > span { color: #ff4500; }
+.lv-tile.src-youtube .lv-tile-caption > span { color: #ff0033; }
+.lv-tile.src-tiktok .lv-tile-caption > span { color: #fe2c55; }
+.lv-tile.src-substack .lv-tile-caption > span { color: #ff6719; }
+.lv-tile.src-pdf .lv-tile-caption > span { color: #e2382c; }

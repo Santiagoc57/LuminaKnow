@@ -911,6 +911,19 @@ function VisualSection({ video, onVibe, onPalette, busy }: { video: AppVideo; on
   </div>;
 }
 
+// Al abrir el resumen: «¿Por qué te debería importar?». Lo guardado antes de existir esa pregunta
+// muestra sus conclusiones (o sus ideas clave) hasta que se reprocese.
+function WhyItMatters({ summary }: { summary: NonNullable<AppVideo["summary"]> }) {
+  const why = summary.whyItMatters?.trim() || "";
+  const takeaways = isProvisionalSummary(summary.takeaways) ? [] : summary.takeaways.filter((text) => text.trim());
+  const fallback = takeaways.length ? takeaways : summary.keyPoints.map((point) => point.text).filter(Boolean);
+  if (!why && !fallback.length) return null;
+  return <div className="lv-why">
+    <h4>¿Por qué te debería importar?</h4>
+    {why ? <p>{why}</p> : <ul>{fallback.slice(0, 5).map((text, index) => <li key={index}>{text}</li>)}</ul>}
+  </div>;
+}
+
 function consumeLabels(video: AppVideo) {
   if (movieOf(video)) return { pending: movieOf(video)!.kind === "series" ? "Ya la vi" : "Ya la vi", done: "Vista", Icon: Eye };
   if (video.sourceType === "youtube") return { pending: "Ya vi este video", done: "Video visto", Icon: Eye };
@@ -1080,9 +1093,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
       {isProvisionalSummary(summary.takeaways) && <small className="lv-provisional">Resumen provisional: la IA no respondió al guardarlo. Pulsa ↻ para regenerarlo.</small>}
       <p onClick={() => setExpanded((current) => !current)} title={expanded ? "Ver menos" : "Ver más"}>{(summary.cardSummary || "").length > summary.gist.length ? summary.cardSummary : summary.gist}</p>
       {summary.template && <TemplateCard template={summary.template} />}
-      {expanded && <>
-        {summary.keyPoints.length > 0 && <ul>{summary.keyPoints.map((point, index) => <li key={index}>{point.text}</li>)}</ul>}
-      </>}
+      {expanded && <WhyItMatters summary={summary} />}
     </section> : video.status === "failed" ? <section className="lv-pending"><p>{video.error || "El análisis no terminó."}</p><button disabled={busy} onClick={() => void patch("retry")}><RefreshCw size={14} /> Reintentar</button></section>
       : video.status === "saved" || video.status === "needs_transcript" ? <section className="lv-pending"><p>{isPdf ? "Guardado y buscable en tu Mac. Analizarlo envía su texto a tu proveedor de IA." : "Aún no tiene resumen."}</p><button disabled={busy || video.status !== "saved"} onClick={() => void patch("retry")}><Sparkles size={14} /> Analizar con IA</button></section>
         : <section className="lv-pending"><p><LoaderCircle className="spin" size={14} /> Lúmina está analizando esta fuente…</p></section>}
@@ -1115,6 +1126,17 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
         </div>
       </div>}
     </section>
+    {spaces && !isPalette && <section className="lv-spaces-section">
+      <h3 className="lv-tags-head">Espacios</h3>
+      <div className="lv-tags">
+        {spaces.filter((space) => space.itemIds.includes(video.id) || spaceQueryMatches(space.query, video, catalog)).map((space) => {
+          const byQuery = spaceQueryMatches(space.query, video, catalog);
+          return <span key={space.id} className="lv-tag lv-space-chip" title={byQuery ? `Está aquí porque cumple la regla: ${space.query}` : undefined}><i style={{ background: space.color }} />{space.name}{byQuery ? <small>✦</small> : <button disabled={busy} onClick={() => void act(() => readJson(`/api/spaces/${space.id}/items/${video.id}`, { method: "DELETE" }))} aria-label={`Quitar de ${space.name}`}><X size={11} /></button>}</span>;
+        })}
+        {video.collections.map((collection) => <span key={collection.id} className="lv-tag lv-space-chip"><i style={{ background: collection.color }} />{collection.name}</span>)}
+        <button className="lv-tag-add" onClick={() => setCollectionsOpen((current) => !current)} aria-expanded={collectionsOpen} aria-label="Añadir a un espacio" title="Añadir a un espacio"><Plus size={14} /></button>
+      </div>
+    </section>}
     {!isNote && <section className={`lv-notes-section ${notesOpen ? "" : "collapsed"}`}>
       <h3><button className="lv-notes-toggle" onClick={() => toggleNotes()} aria-expanded={notesOpen} title={notesOpen ? "Ocultar notas" : "Mostrar notas"}>Notas{!notesOpen && note.trim() ? <small> · {note.trim().split(/\s+/).length} palabras</small> : null}<ChevronDown size={14} /></button></h3>
       <textarea className="lv-note-input" value={note} onChange={(event) => { setNote(event.target.value); event.target.style.height = "auto"; event.target.style.height = `${event.target.scrollHeight}px`; }} onFocus={(event) => { event.target.style.height = "auto"; event.target.style.height = `${event.target.scrollHeight}px`; }} onBlur={saveNote} placeholder="Escribe aquí una nota…" rows={1} />

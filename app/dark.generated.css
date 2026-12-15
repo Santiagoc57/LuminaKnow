@@ -1062,6 +1062,11 @@ html[data-theme="dark"] .lv-tile-quote .lv-tile-quote-title { color: hsl(213 4% 
 html[data-theme="dark"] .library-scope-top .scope-style-toggle { color: hsl(39 7% 77%); }
 html[data-theme="dark"] .lv-tweet-video { background: hsl(0 0% 30%); }
 html[data-theme="dark"] .lv-consume-rail { background: hsl(0 0% 20%); }
+html[data-theme="dark"] .lv-why p { color: hsl(44 3% 82%); }
+html[data-theme="dark"] .lv-detail:has(.lv-tweet-stage), html[data-theme="dark"] .lv-detail:has(.lv-tweet-stage) .lv-detail-content, html[data-theme="dark"] .lv-tweet-stage { background: hsl(212 11% 16%); }
+html[data-theme="dark"] .lv-detail:has(.lv-tweet-stage) .lv-insight { background: hsl(212 11% 17%); }
+html[data-theme="dark"] .lv-detail:has(.lv-tweet-stage) .lv-insight .lv-tldr .lv-tldr-head > button:first-child, html[data-theme="dark"] .lv-detail:has(.lv-tweet-stage) .lv-insight .lv-tldr .lv-regenerate { background: hsl(212 11% 17%); }
+html[data-theme="dark"] .lv-detail:has(.lv-tweet-stage) .lv-insight .lv-tldr { border-color: hsl(211 10% 24%); }
 
 /* «ESC para cerrar» va sobre el fondo oscuro del modal: blanco también en modo oscuro. */
 html[data-theme="dark"] .lv-modal-esc { color: rgba(255,255,255,.82); }

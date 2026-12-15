@@ -99,6 +99,7 @@ export function normalizeSummary(raw: unknown, chunks: EvidenceChunk[] = []): Su
     ...(typeof extra.originalTitle === "string" && extra.originalTitle ? { originalTitle: extra.originalTitle } : {}),
     gist: typeof value.gist === "string" ? value.gist : "",
     cardSummary: typeof value.cardSummary === "string" ? value.cardSummary : "",
+    ...(typeof extra.whyItMatters === "string" && extra.whyItMatters.trim() ? { whyItMatters: extra.whyItMatters.trim() } : {}),
     sourceTranslation: typeof value.sourceTranslation === "string" ? value.sourceTranslation : "",
     sections: parsedSections.length ? parsedSections : buildLegacySections(chapters, keyPoints),
     keyPoints,
