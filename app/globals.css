@@ -3389,3 +3389,10 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-card-choice > span { padding: 0 6px 0 8px; color: var(--muted); }
 .lv-card-choice button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
 .lv-card-choice button.on { background: #fff; color: var(--accent, #e75e3a); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+/* Categoría X en la barra de tipos. */
+.scope-x-mark { width: 15px; text-align: center; font: 700 13px/1 -apple-system, BlinkMacSystemFont, sans-serif; }
+
+/* Tarjetas de X y Reddit: el título completo arriba (hasta 4 líneas), sin la etiqueta de la fuente: el borde de color ya la dice. */
+.lv-tile-quote .lv-tile-quote-title { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 2px; font: 600 15px/1.28 "Manrope", sans-serif; letter-spacing: -.015em; white-space: normal; color: #1f2328; }
+.lv-tile-title strong { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }

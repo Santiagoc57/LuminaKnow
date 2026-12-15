@@ -175,8 +175,7 @@
     .dlg-foot { display: flex; align-items: center; gap: 12px; padding: 12px 18px 16px; border-top: 1px solid #efe9e2; }
     .dlg-foot label { flex: 1; display: flex; align-items: center; gap: 7px; color: #4b4540; font-size: 12.5px; cursor: pointer; }
     .dlg-foot input { width: 16px; height: 16px; accent-color: #e75e3a; }
-    .dlg-card-choice { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 2px; border-radius: 999px; background: #f1ede8; font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    .dlg-card-choice span { padding: 0 6px 0 8px; color: #8a837b; }
+    .dlg-card-choice { display: inline-flex; align-items: center; gap: 2px; flex: none; padding: 2px; border-radius: 999px; background: #f1ede8; font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     .dlg-card-choice button { all: unset; padding: 3px 10px; border-radius: 999px; color: #6f6a62; cursor: pointer; }
     .dlg-card-choice button.on { background: #fff; color: #e75e3a; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
     .dlg-options { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 14px; }
@@ -188,7 +187,7 @@
     .dlg-link { border: 0; background: none; color: #e75e3a; font-weight: 600; font-size: 12.5px; cursor: pointer; padding: 0; }
     .dlg-error { color: #b23a1d; font-size: 12.5px; }
     /* Más compacto y limpio */
-    .dlg { width: min(440px, calc(100vw - 32px)); border-radius: 18px; }
+    .dlg { width: min(506px, calc(100vw - 32px)); border-radius: 18px; }
     .dlg-head { padding: 12px 14px 4px; gap: 8px; }
     .dlg-head svg { width: 18px; height: 18px; }
     .dlg-head strong { font-size: 13px; font-weight: 600; }
@@ -917,19 +916,7 @@
 
     if (state.error) body.append(textNode("p", state.error, "dlg-error"));
     else if (state.offline) body.append(textNode("p", "Lúmina no está abierta: se guarda aquí y se enviará sola cuando la abras.", "dlg-offline"));
-    // Post con imagen y texto: tú eliges qué se ve en la tarjeta de Lúmina.
-    if (!state.existing && state.item?.payload?.type === "LUMINA_SAVE_STRUCTURED" && state.item.imageUrl && state.item.text) {
-      const choice = document.createElement("div");
-      choice.className = "dlg-card-choice";
-      choice.append(textNode("span", "En la tarjeta"));
-      for (const [value, label] of [["image", "Imagen"], ["text", "Texto"]]) {
-        const option = textNode("button", label, (state.cardDisplay || "image") === value ? "on" : "");
-        option.type = "button";
-        option.addEventListener("click", () => { state.cardDisplay = value; renderDialog(); });
-        choice.append(option);
-      }
-      body.append(choice);
-    }
+
     // Etiquetas
     const tagsSection = document.createElement("section");
     if (state.existing) {
@@ -1041,10 +1028,11 @@
       box.type = "checkbox"; box.checked = state.analyze;
       box.addEventListener("change", () => { state.analyze = box.checked; });
       analyze.append(box, document.createTextNode("Resumir y analizar con IA"));
-      if (xConversationAvailable(state)) {
+      const extras = [xConversationAvailable(state) && repliesToggle(state), cardChoice(state)].filter(Boolean);
+      if (extras.length) {
         const options = document.createElement("div");
         options.className = "dlg-options";
-        options.append(analyze, repliesToggle(state));
+        options.append(analyze, ...extras);
         foot.append(options);
       } else foot.append(analyze);
     }
@@ -1061,6 +1049,21 @@
     const restoreInput = focused && focused.tagName === "INPUT" && focused.placeholder === "Añadir otra etiqueta…";
     dialogRoot.replaceChildren(dialog);
     if (restoreInput) dialog.querySelector(".dlg-add input")?.focus();
+  }
+
+  // Post con imagen y texto: qué se ve en la tarjeta de Lúmina (por defecto, la imagen).
+  function cardChoice(state) {
+    if (state.item?.payload?.type !== "LUMINA_SAVE_STRUCTURED" || !state.item.imageUrl || !state.item.text) return null;
+    const choice = document.createElement("div");
+    choice.className = "dlg-card-choice";
+    choice.title = "Qué se ve en la tarjeta de Lúmina";
+    for (const [value, label] of [["image", "Imagen"], ["text", "Texto"]]) {
+      const option = textNode("button", label, (state.cardDisplay || "image") === value ? "on" : "");
+      option.type = "button";
+      option.addEventListener("click", () => { state.cardDisplay = value; renderDialog(); });
+      choice.append(option);
+    }
+    return choice;
   }
 
   function repliesToggle(state) {

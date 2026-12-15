@@ -83,7 +83,7 @@ type AppSurface = "home" | "ask" | "video" | "collection" | "graph" | "chat" | "
 type TranscriptChunk = { id: number; ordinal: number; startSeconds: number; endSeconds: number; text: string };
 type ChatMessage = { id?: string; role: "user" | "assistant"; content: string; citations?: Citation[]; pending?: boolean };
 type Detail = { video: AppVideo; transcript: TranscriptChunk[]; messages: ChatMessage[] };
-type LibraryScope = "all" | "notes" | "pdfs" | "youtube" | "tiktok" | "images" | "social" | "article" | "github" | "web" | "unsorted" | "archived" | null;
+type LibraryScope = "all" | "notes" | "pdfs" | "youtube" | "tiktok" | "x" | "images" | "social" | "article" | "github" | "web" | "unsorted" | "archived" | null;
 
 
 
@@ -1045,6 +1045,7 @@ function ShelfPanel({ videos, onOpen }: { videos: AppVideo[]; onOpen: (id: strin
 function filterByScope(videos: AppVideo[], scope: Exclude<LibraryScope, null>) {
   if (scope === "youtube") return videos.filter((video) => video.sourceType === "youtube" || video.sourceType === "audio");
   if (scope === "tiktok") return videos.filter((video) => isTikTokUrl(video.url));
+  if (scope === "x") return videos.filter((video) => video.sourceType === "x");
   if (scope === "images") return videos.filter((video) => video.sourceType === "image");
   if (scope === "notes") return videos.filter((video) => video.sourceType === "note");
   if (scope === "pdfs") return videos.filter((video) => video.sourceType === "pdf");
@@ -1068,6 +1069,7 @@ function LibraryScopeNavigation({ data, libraryScope, onLibraryScope, placement 
     { id: "all" as const, label: "Toda la biblioteca", icon: <Library size={15} />, count: videos.length },
     { id: "youtube" as const, label: "Videos", icon: <Play size={15} />, count: videos.filter((video) => video.sourceType === "youtube" || video.sourceType === "audio").length },
     { id: "tiktok" as const, label: "TikTok", icon: <TikTokIcon size={14} />, count: videos.filter((video) => isTikTokUrl(video.url)).length },
+    { id: "x" as const, label: "X", icon: <b className="scope-x-mark" aria-hidden>𝕏</b>, count: videos.filter((video) => video.sourceType === "x").length },
     { id: "notes" as const, label: "Notas", icon: <NotebookPen size={15} />, count: videos.filter((video) => video.sourceType === "note").length },
     { id: "pdfs" as const, label: "PDF", icon: <FileText size={15} />, count: videos.filter((video) => video.sourceType === "pdf").length },
     { id: "images" as const, label: "Imágenes", icon: <ImageIcon size={15} />, count: videos.filter((video) => video.sourceType === "image").length },
@@ -1075,7 +1077,7 @@ function LibraryScopeNavigation({ data, libraryScope, onLibraryScope, placement 
     { id: "article" as const, label: "Artículos", icon: <FileText size={15} />, count: videos.filter((video) => video.sourceType === "web" && isSubstackVideo(video)).length },
     { id: "github" as const, label: "GitHub", icon: <Github size={15} />, count: videos.filter(isGithubVideo).length },
     { id: "web" as const, label: "Web", icon: <Globe2 size={15} />, count: videos.filter((video) => video.sourceType === "web" && !isSubstackVideo(video) && !isSocialWebVideo(video) && !isGithubVideo(video)).length },
-    ...(pool ? [] : [{ id: "unsorted" as const, label: "Sin clasificar", icon: <Folder size={15} />, count: videos.filter((video) => !video.collections.length).length }]),
+    ...(pool ? [] : [{ id: "unsorted" as const, label: "Sin espacio", icon: <Folder size={15} />, count: videos.filter((video) => !video.collections.length).length }]),
     ...(pool ? [] : [{ id: "archived" as const, label: "Archivados", icon: <Archive size={15} />, count: data.archived.length }]),
   ];
   return <nav className={`library-scope-links library-scope-${placement}`} aria-label="Categorías de la biblioteca">
@@ -1408,15 +1410,8 @@ export function LuminaApp({ initialSurface = "home", initialConversationId = nul
     ? data.videos.filter((video) => video.tags.some((tag) => tag.id === activeTag))
     : libraryScope === "archived" ? data.archived
     : libraryScope === "unsorted" ? data.videos.filter((video) => !video.collections.length)
-      : libraryScope === "youtube" ? data.videos.filter((video) => video.sourceType === "youtube" || video.sourceType === "audio")
-      : libraryScope === "images" ? data.videos.filter((video) => video.sourceType === "image")
-      : libraryScope === "notes" ? data.videos.filter((video) => video.sourceType === "note")
-      : libraryScope === "pdfs" ? data.videos.filter((video) => video.sourceType === "pdf")
-        : libraryScope === "social" ? data.videos.filter((video) => video.sourceType === "x" || video.sourceType === "reddit" || isSocialWebVideo(video))
-          : libraryScope === "article" ? data.videos.filter((video) => video.sourceType === "web" && isSubstackVideo(video))
-            : libraryScope === "github" ? data.videos.filter(isGithubVideo)
-              : libraryScope === "web" ? data.videos.filter((video) => video.sourceType === "web" && !isSubstackVideo(video) && !isSocialWebVideo(video) && !isGithubVideo(video))
-              : data.videos;
+      : libraryScope && libraryScope !== "all" ? filterByScope(data.videos, libraryScope)
+      : data.videos;
   const folderVideos = activeSpace ? spaceVideos(activeSpace, data.videos, data.tags) : [];
   const folderScopedVideos = activeSpace && libraryScope && libraryScope !== "all" && libraryScope !== "archived" && libraryScope !== "unsorted" ? filterByScope(folderVideos, libraryScope) : folderVideos;
   const visibleLibraryVideos = activeTagIds.length
