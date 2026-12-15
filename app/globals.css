@@ -3367,3 +3367,12 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-drag-dock > div { gap: 5px; }
 .lv-drag-dock button, .lv-drag-dock-tags button { height: 28px !important; padding: 0 10px !important; gap: 6px; font-size: 12px !important; font-weight: 600; }
 .lv-drag-dock button i { width: 9px; height: 9px; }
+
+/* Post de X guardado «Con comentarios»: las respuestas, más pequeñas, debajo del post. */
+.lv-tweet-replies { border-top: 1px solid #eceae6; background: #fbfaf8; padding-bottom: 6px; }
+.lv-tweet-replies .lv-thread-count { margin: 16px 18px 6px; }
+.lv-tweet-replies .lv-tweet { padding-top: 10px; padding-bottom: 10px; border-top: 1px solid #f0eeea; }
+.lv-tweet-replies .lv-tweet:first-of-type { border-top: 0; }
+.lv-tweet-replies .lv-tweet-avatar { transform: scale(.82); transform-origin: top left; }
+.lv-tweet-replies .lv-tweet-body p { font-size: 14px; line-height: 1.45; }
+.lv-tweet-replies .lv-tweet-media { max-height: 260px; object-fit: cover; }

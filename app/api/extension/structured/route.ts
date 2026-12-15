@@ -68,7 +68,10 @@ export async function POST(request: Request) {
   try {
     const profile = requireExtensionProfile(request);
     const data = schema.parse(await request.json());
-    const items = data.items.filter((item) => item.text.trim() || item.previewUrl);
+    const readable = data.items.filter((item) => item.text.trim() || item.previewUrl);
+    // Un post de X sin texto legible en la página (traducido, o solo una cita) se guarda con su enlace y se completa desde X.
+    const fetchFromX = !readable.length && (data.kind === "tweet" || data.kind === "x-thread") && Boolean(data.items[0]);
+    const items = fetchFromX ? [data.items[0]] : readable;
     if (!items.length) throw new Error("No se encontró texto para guardar en esta publicación.");
     const source = identity({ ...data, items });
     const catalogTags = validateCatalogAssignment(data.tagCatalogKeys);
@@ -104,12 +107,12 @@ export async function POST(request: Request) {
           avatarUrl: item.avatarUrl, depth: item.depth, kind: index === 0 ? kindLabel : "reply", parentTitle: data.parentTitle, parentUrl: data.parentUrl, capturedBy: "extension",
         }), now));
       }
-      if (jobId) db.prepare("INSERT INTO jobs(id, video_id, kind, status, created_at, updated_at) VALUES(?, ?, 'local-items', 'queued', ?, ?)").run(jobId, id, now, now);
+      if (jobId) db.prepare("INSERT INTO jobs(id, video_id, kind, status, created_at, updated_at) VALUES(?, ?, ?, 'queued', ?, ?)").run(jobId, id, fetchFromX ? "x-metadata" : "local-items", now, now);
     })();
     assignEarlyTags(id, tagIds, { analysisQueued: Boolean(jobId), fromExtension: true });
     if (data.clip && !createQuoteFromClip({ clip: data.clip, title: data.title, url: data.url, profileId: profile.id })) createHighlight({ videoId: id, quote: data.clip, origin: "clip", profileId: profile.id });
     refreshVideoSearch(id);
-    if (jobId) scheduleJob(jobId, id, "local-items");
+    if (jobId) scheduleJob(jobId, id, fetchFromX ? "x-metadata" : "local-items");
     return extensionJson(request, { id, duplicate: Boolean(existing), items: items.length, ...itemTagState(id), luminaUrl: `/?video=${encodeURIComponent(id)}` }, { status: existing ? 200 : 201 });
   } catch (error) { return extensionError(request, error); }
 }

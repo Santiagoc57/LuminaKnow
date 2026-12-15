@@ -502,7 +502,11 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     </div>;
   }
   if (video.sourceType === "x") {
-    const items = video.sourceItems.filter((item) => item.text.trim() || item.previewUrl);
+    const allItems = video.sourceItems.filter((item) => item.text.trim() || item.previewUrl);
+    // Guardado «Con comentarios»: el hilo del autor arriba y las respuestas de otros debajo, como en Reddit.
+    const isReply = (item: AppVideo["sourceItems"][number]) => item.metadata?.kind === "reply" && (item.metadata?.depth ?? 0) > 0;
+    const items = allItems.filter((item) => !isReply(item));
+    const replies = translated ? [] : allItems.filter(isReply);
     const baseShown = items.length ? items : [{ id: "fallback", authorName: video.channel, authorHandle: "", text: video.description || video.title, previewUrl: video.thumbnailUrl, publishedAt: video.sourcePublishedAt || "", url: video.url, metadata: {} } as AppVideo["sourceItems"][number]];
     const shown = translated ? [{ ...baseShown[0], text: translation }] : baseShown;
     // Como mymind: el tweet como tarjeta centrada, con su imagen; el resto vive en el panel.
@@ -512,10 +516,14 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
         <div className="lv-tweets">
           {shown.map((item, index) => <TweetCard key={item.id} item={item} fallbackName={video.channel} highlights={highlights} joined={index < shown.length - 1} />)}
           <a className="lv-tweet-foot" href={video.url} target="_blank" rel="noreferrer"><span>Publicación de {shown[0]?.authorHandle ? `@${shown[0].authorHandle.replace(/^@/, "")}` : video.channel}</span><b>𝕏</b></a>
+          {replies.length > 0 && <section className="lv-tweet-replies">
+            <h2 className="lv-thread-count">{replies.length} {replies.length === 1 ? "comentario guardado" : "comentarios guardados"}</h2>
+            {replies.map((item) => <TweetCard key={item.id} item={item} fallbackName="" highlights={highlights} joined={false} />)}
+          </section>}
         </div>
         <SourceLinks url={video.url} icon={<b className="lv-x-mark">𝕏</b>} label="Abrir en X" layout="column" />
       </div>
-      <div className="lv-tweet-clips"><LooseClips highlights={highlights} texts={shown.map((item) => item.text)} /></div>
+      <div className="lv-tweet-clips"><LooseClips highlights={highlights} texts={[...shown, ...replies].map((item) => item.text)} /></div>
     </div>;
   }
   if (video.sourceType === "reddit") {

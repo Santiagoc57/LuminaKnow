@@ -175,6 +175,8 @@
     .dlg-foot { display: flex; align-items: center; gap: 12px; padding: 12px 18px 16px; border-top: 1px solid #efe9e2; }
     .dlg-foot label { flex: 1; display: flex; align-items: center; gap: 7px; color: #4b4540; font-size: 12.5px; cursor: pointer; }
     .dlg-foot input { width: 16px; height: 16px; accent-color: #e75e3a; }
+    .dlg-options { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    .dlg-options label { flex: none; }
     .dlg-save { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 22px; border: 0; border-radius: 99px; background: #e75e3a; color: #fff; font-size: 14.5px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(231,94,58,.35); }
     .dlg-save:hover { background: #d4502f; }
     .dlg-save:disabled { opacity: .6; cursor: progress; }
@@ -1017,13 +1019,24 @@
       box.type = "checkbox"; box.checked = state.analyze;
       box.addEventListener("change", () => { state.analyze = box.checked; });
       analyze.append(box, document.createTextNode("Resumir y analizar con IA"));
-      foot.append(analyze);
+      if (xConversationAvailable(state)) {
+        const options = document.createElement("div");
+        options.className = "dlg-options";
+        const replies = document.createElement("label");
+        const replyBox = document.createElement("input");
+        replyBox.type = "checkbox"; replyBox.checked = Boolean(state.withReplies);
+        replyBox.addEventListener("change", () => { state.withReplies = replyBox.checked; });
+        replies.title = "Guarda también las respuestas que X tiene cargadas en esta página";
+        replies.append(replyBox, document.createTextNode("Con comentarios"));
+        options.append(analyze, replies);
+        foot.append(options);
+      } else foot.append(analyze);
     }
     const save = document.createElement("button");
     save.className = "dlg-save";
     save.type = "button";
     save.disabled = Boolean(state.loading && !state.error) || Boolean(state.saving);
-    save.append(document.createTextNode(state.saving ? "Guardando…" : state.existing ? "Guardar cambios" : "Guardar"), textNode("kbd", isMacKeys ? "⌘↵" : "Ctrl↵"));
+    save.append(document.createTextNode(state.saving === "replies" ? "Leyendo comentarios…" : state.saving ? "Guardando…" : state.existing ? "Guardar cambios" : "Guardar"), textNode("kbd", isMacKeys ? "⌘↵" : "Ctrl↵"));
     save.addEventListener("click", () => void submitDialog());
     foot.append(save);
 
@@ -1034,18 +1047,37 @@
     if (restoreInput) dialog.querySelector(".dlg-add input")?.focus();
   }
 
+  // «Con comentarios» solo tiene sentido en la página de un post de X y para ese mismo post.
+  function xConversationAvailable(state) {
+    if (!/^(www\.)?(x|twitter)\.com$/.test(location.hostname)) return false;
+    const id = (location.pathname.match(/\/status\/(\d+)/) || [])[1];
+    if (!id) return false;
+    return !state.item || String(state.item.url || "").includes(`/status/${id}`);
+  }
+
   async function submitDialog() {
     const state = dialogState;
     if (!state || state.saving || (state.loading && !state.error)) return;
     state.saving = true;
     renderDialog();
+    // «Con comentarios»: se baja por la página juntando las respuestas antes de guardar.
+    let conversation = null;
+    if (!state.existing && state.withReplies && xConversationAvailable(state)) {
+      state.saving = "replies";
+      renderDialog();
+      const data = await globalThis.LuminaPage.collectXConversation(document).catch(() => null);
+      if (!dialogState) return;
+      if (data) conversation = { type: "LUMINA_SAVE_STRUCTURED", data };
+    }
     // Se esconde el diálogo un instante para que no salga en la captura de la página.
-    if (!state.existing && !state.item) { dialogRoot.style.visibility = "hidden"; await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 80)))); }
+    if (!state.existing && !state.item && !conversation) { dialogRoot.style.visibility = "hidden"; await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 80)))); }
     const note = (state.note || "").trim();
     let result;
     const title = state.titleEdited || (!state.existing && state.title !== (state.metadata.title || document.title)) ? state.title.trim().slice(0, 200) : "";
     if (state.existing) result = await send({ type: "LUMINA_DIALOG_EXTRA", id: state.existing.id, boardId: state.boardId, note, title: state.titleEdited ? title : "", tagKeys: [...state.selected] }).catch((error) => ({ error: error?.message }));
-    else result = await send({ type: "LUMINA_DIALOG_SAVE", payload: state.item?.payload || null, tagKeys: [...state.selected], boardId: state.boardId, note, analyze: state.analyze, title: state.titleEdited ? title : "" }).catch((error) => ({ error: error?.message }));
+    else {
+      result = await send({ type: "LUMINA_DIALOG_SAVE", payload: conversation || state.item?.payload || null, tagKeys: [...state.selected], boardId: state.boardId, note, analyze: state.analyze, title: state.titleEdited ? title : "" }).catch((error) => ({ error: error?.message }));
+    }
     if (!dialogState) return;
     dialogRoot.style.visibility = "";
     if (!result || result.error) { state.saving = false; state.error = result?.error || "No se pudo guardar."; renderDialog(); return; }
