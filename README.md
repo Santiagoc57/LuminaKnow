@@ -4,9 +4,11 @@
 
 <h1 align="center">LUMINA</h1>
 
+<p align="center"><sub><strong>🇺🇸 English</strong> · <a href="docs/README.es.md">🇪🇸 Español</a></sub></p>
+
 <p align="center">
-  <strong>Tu segunda mente, privada y en tu propio Mac.</strong><br />
-  Guarda lo que encuentras en internet (videos, tweets, webs, imágenes, PDF) y LUMINA lo resume, lo ordena y te deja preguntarle lo que quieras.
+  <strong>Your second brain, private and on your own Mac.</strong><br />
+  Save what you find online (videos, tweets, web pages, images, PDFs) and LUMINA summarizes it, organizes it and lets you ask it anything.
 </p>
 
 <p align="center">
@@ -14,73 +16,88 @@
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-black" />
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca" />
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-local-003b57" />
-  <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green" />
+  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-green" />
 </p>
 
 ---
 
-## ¿De qué va esto? (explicado en un minuto)
+## What is it? (in one minute)
 
-¿Te pasa que guardas cosas interesantes (un video, un hilo de X, un artículo, una imagen) y después no las encuentras o no recuerdas qué decían? LUMINA es **una biblioteca personal** para eso.
+Do you save interesting things (a video, an X thread, an article, an image) and later can't find them, or can't
+remember what they said? LUMINA is **a personal library** for exactly that.
 
-1. **Guardas.** Mientras navegas, haces clic en el botón de LUMINA en tu navegador o en tu celular.
-2. **LUMINA trabaja por ti.** Lee la fuente, escribe un resumen en español, le pone un título claro, la etiqueta por temas y la conecta con cosas parecidas que ya tenías.
-3. **Encuentras y preguntas.** Lo buscas como hablarías («lo de diseño que guardé en septiembre») o le haces preguntas a tu biblioteca: *«¿Qué dicen mis videos sobre productividad?»*. Las respuestas te dicen de dónde salen y, en los videos, el minuto exacto.
+1. **You save.** While browsing, click the LUMINA button in your browser or share from your phone.
+2. **LUMINA works for you.** It reads the source, writes a summary, gives it a clear title, tags it by topic and
+   links it to similar things you already had.
+3. **You find and ask.** Search the way you talk ("the design thing I saved in September") or ask your library
+   questions: *"What do my videos say about productivity?"*. Answers tell you where they come from and, for videos,
+   the exact minute.
 
-Se inspira en apps como **mymind**, con una diferencia importante: **todo vive en tu Mac**. No hay cuenta en la nube ni servidor de otra empresa guardando tus cosas.
+It is inspired by apps like **mymind**, with one important difference: **everything lives on your Mac**. There is no
+cloud account and no other company's server keeping your things.
 
-## ¿Para quién es?
+## Who is it for?
 
-- Para quien guarda mucho contenido y quiere **encontrarlo y aprovecharlo** después.
-- Para quien quiere **privacidad**: tus datos no salen de tu computadora.
-- Para quien usa **Mac**. Es lo único necesario; además se puede usar desde el celular y desde otros Mac de tu casa.
+- People who save a lot and want to **find it and use it** later.
+- People who want **privacy**: your data never leaves your computer.
+- **Mac** users. That is the only requirement; you can also use it from your phone and from other Macs at home.
 
-## Qué puede hacer
+## Features
 
 | | |
 |---|---|
-| 📥 **Guardar casi cualquier cosa** | Videos de YouTube, tweets e hilos de X, Reddit, Facebook, webs, artículos, imágenes, galerías, PDF, audios, notas y paletas de color. |
-| 🧩 **Extensión para Chrome y Firefox** | Un botón en cada tweet y un icono discreto sobre imágenes y videos. Al guardar se abre una ventanita para cambiar el título, elegir etiquetas y espacio y escribir una nota. En las webs toma una captura como portada. |
-| 📱 **Desde el celular** | Una app que se instala desde el navegador y aparece en el menú «Compartir». Permite leer tu biblioteca sin conexión y usar el chat. También puedes enviar enlaces por Telegram. |
-| ✨ **Resúmenes con IA** | Ideas clave en español, títulos que explican de qué trata cada cosa y un resumen minuto a minuto de los videos. |
-| 👁️ **Lee imágenes en tu Mac** | Con la visión de Apple reconoce el texto dentro de las fotos, los objetos y los colores, sin enviar nada fuera. |
-| 🔎 **Buscador que entiende** | Fechas habladas («ayer», «en marzo»), tipos (`tipo:pdf`), colores, texto dentro de imágenes y momentos dentro de los videos. |
-| 🗂️ **Espacios inteligentes** | Tableros que se llenan solos según reglas, como «todo lo de diseño web». Cada espacio tiene su chat y se puede ver como documento o como línea de tiempo. |
-| 💬 **Chat con tu biblioteca** | Pregúntale a todo, a un espacio o a una sola fuente. Las respuestas siempre citan de dónde salen. |
-| 🖍️ **Subrayados y recortes** | Subraya frases y añade notas; cuando vuelves a visitar esa web, se ven resaltadas. |
-| 🧹 **Limpieza inteligente** | Te propone qué conservar y qué olvidar, une etiquetas repetidas y mejora los títulos. |
-| 🖥️ **App de Mac** | `LUMINA.app` con su icono en el Dock. Se abre en su propia ventana y, si quieres, arranca sola al encender el Mac. |
-| ☁️ **Varios Mac con iCloud** | Sincroniza tu biblioteca entre tus Mac por iCloud Drive. Si hay un conflicto, nada se pierde: la otra versión se guarda aparte. |
+| 📥 **Save almost anything** | YouTube videos, X tweets and threads, Reddit, Facebook, web pages, articles, images, galleries, PDFs, audio, notes and color palettes. |
+| 🧩 **Chrome and Firefox extension** | A button on every tweet and a discreet icon over images and videos. Saving opens a small window to change the title, pick tags and a space, and write a note. For web pages it takes a screenshot as the cover. |
+| 📱 **From your phone** | An app you install from the browser that appears in the *Share* menu. Read your library offline and use the chat. You can also send links through Telegram. |
+| ✨ **AI summaries** | Key ideas, titles that explain what each item is about, and a minute-by-minute summary of videos. |
+| 👁️ **Reads images on your Mac** | With Apple's on-device vision it recognizes text inside photos, objects and colors, without sending anything out. |
+| 🔎 **Search that understands** | Spoken dates ("yesterday", "in March"), types (`tipo:pdf`), colors, text inside images and moments inside videos. |
+| 🗂️ **Smart spaces** | Boards that fill themselves from rules, like "everything about web design". Each space has its own chat and can be seen as a document or a timeline. |
+| 💬 **Chat with your library** | Ask everything, one space or one single source. Answers always cite where they come from. |
+| 🖍️ **Highlights and clips** | Highlight sentences and add notes; when you visit that page again, they show up highlighted. |
+| 🧹 **Smart cleanup** | Suggests what to keep and what to forget, merges duplicate tags and improves titles. |
+| 🖥️ **Mac app** | `LUMINA.app` with its own Dock icon. It opens in its own window and can start when you turn on your Mac. |
+| ☁️ **Several Macs with iCloud** | Syncs your library between your Macs through iCloud Drive. On a conflict nothing is lost: the other version is kept aside. |
 
-## Cómo funciona por dentro (sin tecnicismos)
+## How it works
 
+```mermaid
+flowchart TB
+  subgraph capture["Where you save"]
+    ext["Browser extension<br/>Chrome · Firefox"]
+    mob["Phone app (PWA)<br/>Share menu"]
+    tg["Telegram"]
+  end
+  subgraph mac["LUMINA on your Mac (a small local server)"]
+    api["Next.js app + API"]
+    db[("SQLite + sqlite-vec<br/>data/")]
+    vis["Apple Vision<br/>text · objects · colors"]
+    media["yt-dlp + ffmpeg<br/>videos and audio"]
+  end
+  ai["AI provider<br/>Gemini or OpenAI · your own key"]
+  icloud["iCloud Drive<br/>other Macs"]
+  capture -->|"link, image, note"| api
+  api --> db
+  api --> vis
+  api --> media
+  api -->|"only the text it needs,<br/>when you ask for a summary or a question"| ai
+  db <-->|"sync"| icloud
 ```
- Navegador / celular / Telegram
-            │  guardas algo
-            ▼
-   ┌───────────────────────┐
-   │   LUMINA en tu Mac    │  ← un pequeño servidor que solo vive en tu computadora
-   │  • base de datos      │     (los datos quedan en la carpeta data/)
-   │  • visión de Apple    │
-   └──────────┬────────────┘
-              │ solo el texto necesario, cuando pides un resumen o haces una pregunta
-              ▼
-     IA (Gemini u OpenAI, con tu propia clave)
-```
 
-La IA es lo único externo. Usa **tu propia clave** y solo recibe el texto necesario para resumir o responder. Todo lo demás (guardar, buscar, leer imágenes, ordenar) ocurre en tu Mac.
+The AI is the only external part. It uses **your own key** and only receives the text it needs to summarize or
+answer. Everything else (saving, searching, reading images, organizing) happens on your Mac.
 
-## Instalación paso a paso
+## Step-by-step install
 
-> Si nunca has usado la Terminal, no te preocupes: son unos pocos comandos para copiar y pegar.
+> Never used the Terminal? Don't worry: it's a few commands to copy and paste.
 
-**1. Lo que necesitas antes**
-- Un Mac con macOS 13 (Ventura) o posterior.
-- [Node.js](https://nodejs.org) 20 o posterior: descárgalo e instálalo como cualquier programa.
-- [Homebrew](https://brew.sh) y, con él, las herramientas de video: `brew install yt-dlp ffmpeg`
-- Una clave de IA. Sirve la de [Google Gemini](https://aistudio.google.com/apikey), que tiene un plan gratuito, o la de OpenAI.
+**1. What you need first**
+- A Mac with macOS 13 (Ventura) or later.
+- [Node.js](https://nodejs.org) 20 or later: download and install it like any other program.
+- [Homebrew](https://brew.sh) and, with it, the video tools: `brew install yt-dlp ffmpeg`
+- An AI key. A [Google Gemini](https://aistudio.google.com/apikey) key works and has a free tier; an OpenAI key works too.
 
-**2. Descarga LUMINA**
+**2. Download LUMINA**
 
 ```bash
 git clone https://github.com/Santiagoc57/LuminaKnow.git
@@ -88,87 +105,102 @@ cd LuminaKnow
 npm install
 ```
 
-**3. Instálala como app de Mac** (recomendado)
+**3. Install it as a Mac app** (recommended)
 
 ```bash
 ./scripts/app/install-app.sh
 ```
 
-Aparece **LUMINA** en tu carpeta Aplicaciones. Ábrela: la primera vez tarda un poco porque se prepara.
+**LUMINA** appears in your Applications folder. Open it: the first time takes a moment while it gets ready.
 
-*¿Solo quieres probarla?* También puedes arrancarla con `npm run dev` y abrir `http://localhost:3000` en tu navegador.
+*Just want to try it?* Run `npm run dev` and open `http://localhost:3000` in your browser.
 
-**4. Primeros pasos dentro de la app**
-1. Crea tu perfil y tu PIN.
-2. Pega tu clave de IA cuando te la pida.
-3. Pulsa **+** para guardar tu primer enlace.
+**4. First steps inside the app**
+1. Create your profile and your PIN.
+2. Paste your AI key when asked.
+3. Press **+** to save your first link.
 
-**5. Instala la extensión del navegador** (opcional, pero es lo más cómodo)
+**5. Install the browser extension** (optional, but the most comfortable way)
 
 ```bash
 npm run extension:build
 ```
 
-- **Chrome:** entra en `chrome://extensions`, activa el *Modo desarrollador* (arriba a la derecha), pulsa **Cargar descomprimida** y elige la carpeta `extension/dist/chrome`.
-- **Firefox:** necesita una versión firmada por Mozilla. Ejecuta `npm run extension:sign`, que pide tus claves de desarrollador de Mozilla en un archivo `.amo-keys`.
+- **Chrome:** go to `chrome://extensions`, turn on *Developer mode* (top right), press **Load unpacked** and pick the
+  `extension/dist/chrome` folder.
+- **Firefox:** needs a version signed by Mozilla. Run `npm run extension:sign`, which reads your Mozilla developer
+  keys from an `.amo-keys` file.
 
-Después, en los ajustes de la extensión, vincúlala con el código que aparece en LUMINA → Ajustes.
+Then, in the extension settings, pair it with the code shown in LUMINA → Settings.
 
-## Preguntas frecuentes
+## FAQ
 
-**¿Mis datos se suben a algún lado?**
-No. Se guardan en la carpeta `data/` de tu Mac, y esa carpeta nunca se sube a GitHub. Lo único que sale es el texto que se manda a la IA cuando pides un resumen o haces una pregunta.
+**Is my data uploaded anywhere?**
+No. It is stored in the `data/` folder on your Mac, and that folder is never pushed to GitHub. The only thing that
+leaves is the text sent to the AI when you ask for a summary or a question.
 
-**¿Cuánto cuesta?**
-LUMINA es gratis. Solo pagas la IA si superas el plan gratuito de tu proveedor. En Ajustes ves cuánto llevas gastado en el mes.
+**How much does it cost?**
+LUMINA is free. You only pay for the AI if you go over your provider's free tier. Settings shows how much you have
+spent this month.
 
-**¿Funciona en Windows o Linux?**
-La biblioteca web sí podría, pero la app, la lectura de imágenes y la sincronización con iCloud están hechas para Mac.
+**Does it work on Windows or Linux?**
+The web library could, but the app, image reading and iCloud sync are made for the Mac.
 
-**¿Y si borro algo sin querer?**
-Archivar no borra: puedes restaurarlo. Además LUMINA hace copias de seguridad automáticas y guarda las siete más recientes. Para volver a una copia:
-
-```bash
-npm run restore -- backups/lumina-FECHA.sqlite
-```
-
-## Estructura del proyecto (para quien quiera curiosear el código)
-
-```
-app/          Pantallas y API (Next.js)
-components/   Piezas de la interfaz (React)
-lib/          El cerebro: base de datos, IA, búsqueda, espacios, sincronización
-extension/    Extensión para Chrome y Firefox
-public/m/     App para el celular
-scripts/      App de Mac, copias de seguridad y utilidades
-bin/          Ayudantes nativos de macOS (visión, audio)
-tests/        Pruebas automáticas
-```
-
-**Para desarrollar:**
+**What if I delete something by mistake?**
+Archiving doesn't delete: you can restore it. LUMINA also makes automatic backups and keeps the seven most recent.
+To go back to one:
 
 ```bash
-npm test          # pruebas
-npm run lint      # revisa el estilo del código
-npm run build     # versión de producción
+npm run restore -- backups/lumina-DATE.sqlite
 ```
 
-## Privacidad y seguridad
+## Project structure
 
-Nunca se suben al repositorio (están en `.gitignore`):
+```text
+app/          Screens and API (Next.js)
+components/   Interface pieces (React)
+lib/          The brain: database, AI, search, spaces, sync
+extension/    Chrome and Firefox extension
+public/m/     Phone app
+scripts/      Mac app, backups and utilities
+bin/          Native macOS helpers (vision, audio)
+tests/        Automated tests
+```
 
-- La base de datos y tus archivos (`data/`).
-- Tus claves de IA (`data/secrets.json`).
-- Las copias de seguridad (`backups/`).
-- Las claves de firma de la extensión (`.amo-keys`).
-- Los paquetes compilados.
+**For development:**
 
-La extensión y el celular se conectan a tu Mac con un código de vinculación propio y solo dentro de tu red.
+```bash
+npm test          # tests
+npm run lint      # code style
+npm run build     # production build
+```
 
-## Licencia
+## Tech stack
 
-[MIT](LICENSE): puedes usarlo, modificarlo y compartirlo libremente.
+| Layer | Tools |
+| --- | --- |
+| App | Next.js 16 (App Router), React 19, TypeScript |
+| Data | SQLite (`better-sqlite3`) with `sqlite-vec` for semantic search |
+| AI | Google Gemini (`@google/genai`) or OpenAI, with your key; optional local OpenCLIP / Transformers.js |
+| Reading the web | Mozilla Readability, jsdom, `yt-dlp`, `ffmpeg`, `pdf-lib` |
+| On-device vision | Apple Vision through small native helpers |
+
+## Privacy and security
+
+Never pushed to the repository (they are in `.gitignore`):
+
+- The database and your files (`data/`).
+- Your AI keys (`data/secrets.json`).
+- Backups (`backups/`).
+- The extension signing keys (`.amo-keys`).
+- Built packages.
+
+The extension and the phone connect to your Mac with their own pairing code and only inside your network.
+
+## License
+
+[MIT](LICENSE): use it, change it and share it freely.
 
 ---
 
-<p align="center">Hecho con cariño para uso personal · Tus ideas se quedan contigo.</p>
+<p align="center">Made with care for personal use · Your ideas stay with you.</p>
