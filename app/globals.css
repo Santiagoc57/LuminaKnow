@@ -3471,3 +3471,9 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .library-scope-top .scope-style-toggle { width: 26px !important; min-width: 26px !important; height: 26px !important; min-height: 26px !important; align-self: center; background: transparent !important; box-shadow: none !important; color: #b4afa7 !important; }
 .library-scope-top .scope-style-toggle svg { width: 12px; height: 12px; color: inherit !important; }
 .library-scope-top .scope-style-toggle:hover { color: #7d786f !important; background: rgba(0,0,0,.04) !important; }
+
+/* ＋ de etiquetas y espacios: gris, del tamaño de la varita (22 px) y centrado con los chips. */
+.lv-insight .lv-tags { align-items: center; }
+.lv-insight .lv-tag-add { width: 22px; min-width: 22px; height: 22px; min-height: 22px; align-self: center; margin-left: 2px; background: #d6d2cb; color: #fff; box-shadow: none; }
+.lv-insight .lv-tag-add svg { width: 12px; height: 12px; }
+.lv-insight .lv-tag-add:hover, .lv-insight .lv-tag-add[aria-expanded="true"] { background: var(--accent, #e75e3a); }
