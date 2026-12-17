@@ -70,7 +70,7 @@
       kind: "reddit-comment",
       url: item.url || location.href,
       title: firstLine.length > 110 ? `${firstLine.slice(0, 107).trim()}…` : firstLine,
-      channel: [item.authorName, post?.subreddit].filter(Boolean).join(" · "),
+      channel: post?.subreddit || "",
       description: item.text.slice(0, 2_000),
       imageUrl: "",
       publishedAt: item.publishedAt,
