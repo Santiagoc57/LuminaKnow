@@ -594,6 +594,67 @@
     });
   }
 
+  // ---------- Reddit: botón «Lúmina» junto a Compartir, en la publicación y en cada comentario ----------
+  const REDDIT_SHARE = 'shreddit-post-share-button, shreddit-comment-share-button, [slot="share-button"], [slot="comment-share"], [slot*="share"], button[aria-label*="hare" i], button[aria-label*="ompartir" i]';
+  function redditShare(host) {
+    // Compartir puede estar en el DOM normal (con «slot») o dentro de la sombra del componente.
+    const roots = [host, host.shadowRoot || host.openOrClosedShadowRoot].filter(Boolean);
+    for (const root of roots) {
+      const found = [...root.querySelectorAll(REDDIT_SHARE)].find((node) => node.closest("shreddit-comment, shreddit-post") === host || root !== host);
+      if (found) return found;
+    }
+    return null;
+  }
+  function redditButton(onClick) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "lumina-reddit-save";
+    button.title = "Guardar en Lúmina";
+    button.setAttribute("aria-label", "Guardar en Lúmina");
+    button.append(mark(), textNode("span", "Lúmina"));
+    const dark = document.documentElement.classList.contains("theme-dark") || matchMedia("(prefers-color-scheme: dark)").matches && !document.documentElement.classList.contains("theme-light");
+    const base = dark ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.05)";
+    const ink = dark ? "#d7dadc" : "#1a1a1b";
+    button.style.cssText = `all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; margin-left: 8px; border-radius: 999px; background: ${base}; color: ${ink}; font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer; vertical-align: middle;`;
+    button.firstElementChild.style.cssText = "width: 16px; height: 16px; display: block; flex: none;";
+    button.addEventListener("mouseenter", () => { button.style.background = "rgba(231,94,58,.14)"; button.style.color = "#e75e3a"; });
+    button.addEventListener("mouseleave", () => { button.style.background = base; button.style.color = ink; });
+    button.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); onClick(); });
+    return button;
+  }
+  function placeRedditButton(host, share, button) {
+    if (share.getRootNode() === document && share.parentElement === host && share.slot) button.slot = share.slot;
+    share.after(button);
+  }
+  function decorateReddit() {
+    const posts = [...document.querySelectorAll("shreddit-post")];
+    const onThread = /\/comments\//.test(location.pathname) && posts.length === 1;
+    posts.forEach((post) => {
+      if (post.dataset.luminaSave) return;
+      const share = redditShare(post);
+      if (!share) return;
+      post.dataset.luminaSave = "1";
+      placeRedditButton(post, share, redditButton(() => {
+        if (onThread) { void openSaveDialog(null); return; }
+        const href = post.getAttribute("permalink") || post.getAttribute("content-href") || "";
+        let url = ""; try { url = new URL(href, location.origin).href; } catch { url = ""; }
+        if (!url) { showToast({ error: "No encontramos el enlace de esta publicación." }); return; }
+        void openSaveDialog({ kind: "video", url, title: post.getAttribute("post-title") || "" });
+      }));
+    });
+    document.querySelectorAll("shreddit-comment").forEach((comment) => {
+      if (comment.dataset.luminaSave) return;
+      const row = comment.querySelector(':scope > shreddit-comment-action-row, :scope > [slot="actionRow"]');
+      if (!row) return;
+      const share = redditShare(row) || redditShare(comment);
+      comment.dataset.luminaSave = "1";
+      const button = redditButton(() => void openSaveDialog({ kind: "comment", element: comment }));
+      button.style.height = "28px"; button.style.padding = "0 10px"; button.style.marginLeft = "4px";
+      if (share) placeRedditButton(row, share, button);
+      else { button.style.margin = "2px 0 4px 8px"; row.after(button); }
+    });
+  }
+
   // ---------- YouTube: botón «Lúmina» junto a Me gusta / Compartir (videos y Shorts) ----------
   function ytButton(round) {
     const button = document.createElement("button");
@@ -701,6 +762,11 @@
       decorateTweets();
       let queued = false;
       new MutationObserver(() => { if (queued) return; queued = true; window.requestAnimationFrame(() => { queued = false; decorateTweets(); }); }).observe(document.body, { childList: true, subtree: true });
+    }
+    if (isReddit) {
+      decorateReddit();
+      let queued = false;
+      new MutationObserver(() => { if (queued) return; queued = true; window.setTimeout(() => { queued = false; decorateReddit(); }, 300); }).observe(document.body, { childList: true, subtree: true });
     }
     if (isYouTube) {
       decorateYouTube();
