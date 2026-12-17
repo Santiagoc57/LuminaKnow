@@ -257,6 +257,8 @@ async function collect(id, collectionId) {
 
 async function intoBoard(task, boardId) {
   const result = await task;
+  // En la cola: el espacio elegido viaja con lo guardado.
+  if (boardId && result?.queued) { await updatePending(result.queueId, { boardId }); return result; }
   if (!boardId || !result?.id) return result;
   const outcome = await collect(result.id, boardId);
   return { ...result, board: outcome.board };
@@ -281,7 +283,9 @@ async function saveImage(srcUrl, pageUrl, title) {
     }
   } catch { /* se intenta desde el servidor */ }
   if (!bytesBase64 && !/^https?:/.test(srcUrl)) throw new Error("No se pudo leer esa imagen.");
-  const result = await request("/api/extension/image", { srcUrl: /^https?:/.test(srcUrl) ? srcUrl : "", bytesBase64, pageUrl, title });
+  // Sin Lúmina abierta, la imagen (ya descargada aquí) espera en la cola y se envía sola cuando vuelva.
+  const result = await sendOrQueue("/api/extension/image", { srcUrl: /^https?:/.test(srcUrl) ? srcUrl : "", bytesBase64, pageUrl, title }, title || "Imagen");
+  if (result.queued) { await showPendingBadge(); return result; }
   await remember(result, title || "Imagen");
   return { ...result, title: title || "Imagen", tags: [], askNote: config.askNote };
 }
@@ -299,7 +303,8 @@ async function saveGallery(message) {
     } catch { /* una foto que no se pudo leer no frena las demás */ }
   }
   if (!images.length) throw new Error("No se pudieron leer las fotos de la galería.");
-  const result = await request("/api/extension/gallery", { images, pageUrl: message.pageUrl, title: message.title, author: message.author });
+  const result = await sendOrQueue("/api/extension/gallery", { images, pageUrl: message.pageUrl, title: message.title, author: message.author }, message.title || "Galería");
+  if (result.queued) { await showPendingBadge(); return result; }
   await remember(result, message.title || "Galería");
   return { ...result, tags: [], askNote: config.askNote };
 }
