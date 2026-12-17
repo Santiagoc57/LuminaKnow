@@ -3464,3 +3464,10 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-tile.src-tiktok .lv-tile-caption > span { color: #fe2c55; }
 .lv-tile.src-substack .lv-tile-caption > span { color: #ff6719; }
 .lv-tile.src-pdf .lv-tile-caption > span { color: #e2382c; }
+
+/* Botón T / imagen junto a ✓, X y enlace. */
+.lv-source-links .lv-card-rail.card-image-on { color: var(--accent, #e75e3a); }
+/* Botoncito de estilo de la barra de tipos: más chico y gris. */
+.library-scope-top .scope-style-toggle { width: 26px !important; min-width: 26px !important; height: 26px !important; min-height: 26px !important; align-self: center; background: transparent !important; box-shadow: none !important; color: #b4afa7 !important; }
+.library-scope-top .scope-style-toggle svg { width: 12px; height: 12px; color: inherit !important; }
+.library-scope-top .scope-style-toggle:hover { color: #7d786f !important; background: rgba(0,0,0,.04) !important; }

@@ -85,7 +85,10 @@ import { libraryQueryTerms, spaceQueryMatches } from "@/lib/library-query";
 import { playSound } from "@/lib/sounds";
 
 async function readJson<T = { ok: boolean }>(url: string, init?: RequestInit) {
-  const response = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
+  // Tope de 90 s: si la IA o el servidor no responden, el botón deja de girar y avisa.
+  const response = await fetch(url, { signal: AbortSignal.timeout(90_000), ...init, headers: { "Content-Type": "application/json", ...init?.headers } }).catch((error: unknown) => {
+    throw new Error(error instanceof DOMException && error.name === "TimeoutError" ? "Lúmina tardó demasiado en responder. Inténtalo de nuevo." : "No se pudo conectar con Lúmina.");
+  });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || "No se pudo completar la acción.");
   return payload as T;
@@ -473,6 +476,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
   const artwork = sourceArtwork(video);
   const highlights = video.highlights ?? [];
   const consumeToggle = <ConsumeToggle video={video} onChanged={onCoverChanged} />;
+  const cardToggle = <CardDisplayToggle video={video} onChanged={onCoverChanged} />;
   if (video.sourceType === "pdf") return <PdfBody video={video} />;
   if (video.sourceType === "palette") return <PaletteBody video={video} />;
   if (video.sourceType === "image") {
@@ -560,7 +564,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
             {replies.map((item) => <TweetCard key={item.id} item={item} fallbackName="" highlights={highlights} joined={false} />)}
           </section>}
         </div>
-        <SourceLinks url={video.url} icon={<b className="lv-x-mark">𝕏</b>} label="Abrir en X" layout="column" extra={consumeToggle} />
+        <SourceLinks url={video.url} icon={<b className="lv-x-mark">𝕏</b>} label="Abrir en X" layout="column" extra={consumeToggle} trailing={cardToggle} />
       </div>
       <div className="lv-tweet-clips"><LooseClips highlights={highlights} texts={[...shown, ...replies].map((item) => item.text)} /></div>
     </div>;
@@ -577,8 +581,8 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     const cleanTitle = video.title.replace(/\s*:\s*r\/[\w]+\s*$/, "");
     const onlyTitle = !isComment && comments.length === 0 && !postBody && !post?.previewUrl && items.every((item) => item.text.trim() === video.title.trim() || item.text.trim() === cleanTitle);
     return <div className="lv-reading lv-thread">
-      {isComment ? <p className="lv-site lv-site-links"><span>Comentario en {first.metadata?.parentUrl ? <a href={first.metadata.parentUrl} target="_blank" rel="noreferrer">{first.metadata.parentTitle || "la publicación"}</a> : first.metadata?.parentTitle || "Reddit"}</span><SourceLinks url={video.url} icon={<SnooMark />} label="Abrir en Reddit" extra={consumeToggle} /></p> : <header className="lv-reddit-head">
-        <p>{subreddit && <span className="lv-subreddit">{subreddit}</span>}{video.channel && !/reddit\.com$/.test(video.channel) && <span>{subreddit ? video.channel.replace(` · ${subreddit}`, "") : video.channel}</span>}{video.sourcePublishedAt && <span>{formatShortDate(video.sourcePublishedAt)}</span>}<SourceLinks url={video.url} icon={<SnooMark />} label="Abrir en Reddit" extra={consumeToggle} /></p>
+      {isComment ? <p className="lv-site lv-site-links"><span>Comentario en {first.metadata?.parentUrl ? <a href={first.metadata.parentUrl} target="_blank" rel="noreferrer">{first.metadata.parentTitle || "la publicación"}</a> : first.metadata?.parentTitle || "Reddit"}</span><SourceLinks url={video.url} icon={<SnooMark />} label="Abrir en Reddit" extra={consumeToggle} trailing={cardToggle} /></p> : <header className="lv-reddit-head">
+        <p>{subreddit && <span className="lv-subreddit">{subreddit}</span>}{video.channel && !/reddit\.com$/.test(video.channel) && <span>{subreddit ? video.channel.replace(` · ${subreddit}`, "") : video.channel}</span>}{video.sourcePublishedAt && <span>{formatShortDate(video.sourcePublishedAt)}</span>}<SourceLinks url={video.url} icon={<SnooMark />} label="Abrir en Reddit" extra={consumeToggle} trailing={cardToggle} /></p>
         <h1>{cleanTitle}</h1>
       </header>}
       <LooseClips highlights={highlights} texts={items.map((item) => item.text)} variant="comments" />
@@ -920,7 +924,7 @@ function WhyItMatters({ summary }: { summary: NonNullable<AppVideo["summary"]> }
   if (!why && !fallback.length) return null;
   return <div className="lv-why">
     <h4>¿Por qué te debería importar?</h4>
-    {why ? <p>{why}</p> : <ul>{fallback.slice(0, 5).map((text, index) => <li key={index}>{text}</li>)}</ul>}
+    <p>{why || fallback.slice(0, 3).map((text) => text.trim().replace(/([^.!?…])$/, "$1.")).join(" ")}</p>
   </div>;
 }
 
@@ -1073,7 +1077,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
       {isImage && <a href={video.thumbnailUrl} download title="Descargar" aria-label="Descargar imagen"><ArrowDown size={16} /></a>}
       {isPdf && <a href={`/api/media/${video.id}.pdf`} download={`${video.title.slice(0, 80)}.pdf`} title="Descargar PDF" aria-label="Descargar PDF"><ArrowDown size={16} /></a>}
       {collections && <button className={video.collections.length || inSomeSpace ? "on" : ""} onClick={() => setCollectionsOpen((current) => !current)} title="Espacios" aria-label="Espacios" aria-expanded={collectionsOpen}><Circle size={16} /></button>}
-      {hasCardChoice(video) && <button disabled={busy} onClick={() => void act(() => readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ cardDisplay: video.cardDisplay === "text" ? "image" : "text" }) }))} title={video.cardDisplay === "text" ? "La tarjeta muestra el texto: cambiar a la imagen" : "La tarjeta muestra la imagen: cambiar al texto"} aria-label="Cambiar entre imagen y texto en la tarjeta" className={video.cardDisplay === "text" ? "" : "card-image-on"}>{video.cardDisplay === "text" ? <Type size={16} /> : <ImageIcon size={16} />}</button>}
+      {hasCardChoice(video) && !linksBesidePlayer && <button disabled={busy} onClick={() => void act(() => readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ cardDisplay: video.cardDisplay === "text" ? "image" : "text" }) }))} title={video.cardDisplay === "text" ? "La tarjeta muestra el texto: cambiar a la imagen" : "La tarjeta muestra la imagen: cambiar al texto"} aria-label="Cambiar entre imagen y texto en la tarjeta" className={video.cardDisplay === "text" ? "" : "card-image-on"}>{video.cardDisplay === "text" ? <Type size={16} /> : <ImageIcon size={16} />}</button>}
       <button className={video.topPosition !== null && video.topPosition !== undefined ? "on" : ""} disabled={busy} aria-pressed={video.topPosition !== null && video.topPosition !== undefined} onClick={() => { if (video.topPosition === null || video.topPosition === undefined) playSound("pin"); void patch(video.topPosition !== null && video.topPosition !== undefined ? "unpin" : "pin"); }} title={video.topPosition !== null && video.topPosition !== undefined ? "Quitar de En mente" : "Poner en En mente"} aria-label={video.topPosition !== null && video.topPosition !== undefined ? "Quitar de En mente" : "Poner en En mente"}><Pin size={16} /></button>
       {!isNote && !isPalette && <button disabled={busy || video.status === "queued" || video.status === "extracting" || video.status === "indexing"} onClick={() => void patch("retry")} title="Reprocesar todo: la IA vuelve a leer la fuente y rehace el resumen, el título y las etiquetas" aria-label="Reprocesar todo"><RefreshCw size={16} /></button>}
       {!isLocal && !linksBesidePlayer && <button onClick={() => void copyLink()} title={copied ? "Enlace copiado" : "Copiar enlace"} aria-label="Copiar enlace">{copied ? <Check size={16} /> : <Copy size={16} />}</button>}
@@ -1133,7 +1137,7 @@ function InsightPanel({ minutesOpen, onToggleMinutes, quizOpen, onToggleQuiz, re
           const byQuery = spaceQueryMatches(space.query, video, catalog);
           return <span key={space.id} className="lv-tag lv-space-chip" title={byQuery ? `Está aquí porque cumple la regla: ${space.query}` : undefined}><i style={{ background: space.color }} />{space.name}{byQuery ? <small>✦</small> : <button disabled={busy} onClick={() => void act(() => readJson(`/api/spaces/${space.id}/items/${video.id}`, { method: "DELETE" }))} aria-label={`Quitar de ${space.name}`}><X size={11} /></button>}</span>;
         })}
-        {video.collections.map((collection) => <span key={collection.id} className="lv-tag lv-space-chip"><i style={{ background: collection.color }} />{collection.name}</span>)}
+        {video.collections.filter((collection) => !spaces.some((space) => space.id === collection.id || space.name.trim().toLowerCase() === collection.name.trim().toLowerCase())).map((collection) => <span key={collection.id} className="lv-tag lv-space-chip"><i style={{ background: collection.color }} />{collection.name}</span>)}
         <button className="lv-tag-add" onClick={() => setCollectionsOpen((current) => !current)} aria-expanded={collectionsOpen} aria-label="Añadir a un espacio" title="Añadir a un espacio"><Plus size={14} /></button>
       </div>
     </section>}
@@ -2161,17 +2165,26 @@ function TemplateCard({ template }: { template: SummaryTemplate }) {
 const tiktokId = (url: string) => isTikTokUrl(url) ? url.match(/\/video\/(\d{8,})/)?.[1] ?? null : null;
 // Junto a la fuente (video de YouTube, tuit, hilo de Reddit): abrir el original y copiar el enlace.
 // Así no ocupan sitio en la columna de la derecha.
-function SourceLinks({ url, icon, label, layout = "row", extra }: { url: string; icon: React.ReactNode; label: string; layout?: "row" | "column"; extra?: React.ReactNode }) {
+function SourceLinks({ url, icon, label, layout = "row", extra, trailing }: { url: string; icon: React.ReactNode; label: string; layout?: "row" | "column"; extra?: React.ReactNode; trailing?: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
   const copy = () => { void navigator.clipboard.writeText(url).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }); };
   return <span className={`lv-source-links ${layout}`}>
     {extra}
     <a href={url} target="_blank" rel="noreferrer" title={label} aria-label={label}>{icon}</a>
     <button type="button" onClick={copy} title={copied ? "Enlace copiado" : "Copiar enlace"} aria-label="Copiar enlace">{copied ? <Check size={16} /> : <Link2 size={16} />}</button>
+    {trailing}
   </span>;
 }
 function VideoLinkTools({ url, extra }: { url: string; extra?: React.ReactNode }) {
   return <div className="lv-video-tools"><SourceLinks url={url} icon={<YouTubeIcon size={18} />} label="Ver en YouTube" extra={extra} /></div>;
+}
+
+// Imagen o texto en la tarjeta (posts de X y Reddit), junto a los botones de la fuente.
+function CardDisplayToggle({ video, onChanged }: { video: AppVideo; onChanged?: () => void }) {
+  const [busy, setBusy] = useState(false);
+  if (!hasCardChoice(video)) return null;
+  const text = video.cardDisplay === "text";
+  return <button type="button" className={`lv-card-rail ${text ? "" : "card-image-on"}`} disabled={busy} onClick={() => { setBusy(true); void readJson(`/api/videos/${video.id}`, { method: "PATCH", body: JSON.stringify({ cardDisplay: text ? "image" : "text" }) }).then(() => onChanged?.()).finally(() => setBusy(false)); }} title={text ? "La tarjeta muestra el texto: cambiar a la imagen" : "La tarjeta muestra la imagen: cambiar al texto"} aria-label="Cambiar entre imagen y texto en la tarjeta">{text ? <Type size={16} /> : <ImageIcon size={16} />}</button>;
 }
 
 // ✓ «Ya lo vi / Ya lo leí», junto a los botones de la fuente (arriba de X y del enlace).

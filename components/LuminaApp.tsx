@@ -1311,6 +1311,22 @@ export function LuminaApp({ initialSurface = "home", initialConversationId = nul
     return () => window.clearInterval(timer);
   }, [data, loadBootstrap]);
 
+  // Esc quita el tipo o las etiquetas que marcaste arriba (antes que salir del espacio), como los demás filtros.
+  useEffect(() => {
+    const filtered = (libraryScope !== "all" && libraryScope !== null) || activeTagIds.length > 0;
+    if (!filtered) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && !target.closest(".lv-search-wrap"))) return;
+      if (document.querySelector(".lv-modal, .modal-backdrop, .rail-popover, .lv-folder-menu, .lv-selection-menu, .lv-tile-menu, .lv-tagmore-backdrop, .lv-selection-bar")) return;
+      event.preventDefault();
+      setLibraryScope("all");
+      setActiveTagIds([]);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [activeTagIds.length, libraryScope]);
   useEffect(() => {
     const syncSurfaceWithLocation = () => {
       const match = window.location.pathname.match(/^\/chat\/([^/]+)$/);
