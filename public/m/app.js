@@ -87,7 +87,8 @@
     }
     inboxKey = ""; // el botón «Enviando…» debe volver a su estado
     await render();
-    if (result && result.sent) setTimeout(() => void sync(), 1500);
+    // Otra vez al minuto: para entonces el Mac ya le puso título, resumen e imagen.
+    if (result && result.sent) for (const wait of [1500, 60000]) setTimeout(() => void sync(), wait);
   }
 
   // Nombre para reconocerlo en el Mac entre varios celulares (el modelo, si Android lo dice).
@@ -621,13 +622,17 @@
           : `<div class="card empty">Nada pendiente. Comparte una foto, un enlace, un PDF, un audio o un video y elige <b>LUMINA</b>, o toca <b>+</b>.</div>`}
         ${pendingOps && connection.state !== "online" ? `<p class="muted" style="margin-top:10px">${pendingOps === 1 ? "1 cambio" : `${pendingOps} cambios`} de tu biblioteca se enviarán al volver a casa.</p>` : ""}
       </section>
-      ${sent.length ? `<section><h2>Ya está en tu Mac</h2><div class="list">${sent.map((item) => `
-        <div class="item"${library && library.items.some((entry) => entry.id === item.luminaId) ? ` data-open="${escapeHtml(item.luminaId)}" role="button" tabindex="0"` : ""}><span class="thumb">${kindIcon(item.kind)}</span><div><strong>${escapeHtml(item.label)}</strong><small>${item.duplicate ? "Ya estaba" : "Recibido"} · ${ago(item.sentAt)}</small></div></div>`).join("")}</div></section>` : ""}
+      ${sent.length ? `<section><h2>Ya está en tu Mac</h2><div class="list">${sent.map((item) => {
+        // Con su título e imagen de verdad en cuanto llegan en la copia; antes, lo que se compartió.
+        const saved = library && library.items.find((entry) => entry.id === item.luminaId);
+        return `<div class="item"${saved ? ` data-open="${escapeHtml(saved.id)}" role="button" tabindex="0"` : ""}><span class="thumb"${saved && saved.thumb ? ` data-thumb="${escapeHtml(saved.id)}"></span>` : `>${kindIcon(item.kind)}</span>`}<div><strong>${escapeHtml(saved ? saved.title : item.label)}</strong><small>${item.duplicate ? "Ya estaba" : "Recibido"} · ${ago(item.sentAt)}</small></div></div>`;
+      }).join("")}</div></section>` : ""}
       <section class="muted" style="text-align:center">
         <button class="link" id="unpair">Desvincular este celular</button>
       </section>`;
     bindTabs();
     app.querySelectorAll("[data-open]").forEach((row) => { row.addEventListener("click", () => openDetail(row.dataset.open)); row.addEventListener("keydown", (event) => { if (event.key === "Enter") openDetail(row.dataset.open); }); });
+    void paintThumbs(app);
     const sendButton = document.getElementById("send");
     if (sendButton) sendButton.addEventListener("click", () => void sendNow());
     app.querySelectorAll("[data-remove]").forEach((button) => button.addEventListener("click", async () => { await core.remove("queue", Number(button.dataset.remove)); await render(); }));

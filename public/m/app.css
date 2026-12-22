@@ -222,4 +222,4 @@ body:has(.ask-bar) { padding-bottom: calc(190px + env(safe-area-inset-bottom)); 
 .ideas { display: flex; flex-wrap: wrap; gap: 8px; }
 .ideas .tag { min-height: 36px; padding: 7px 14px; line-height: 1.3; text-align: left; }
 /* Con el teclado abierto, la barra de abajo se aparta. */
-@media (max-height: 520px) and (max-width: 560px) { .dock { display: none; } .ask-bar { bottom: 10px; } body:has(.ask-bar) { padding-bottom: 80px; } }
+@media (max-height: 600px) and (max-width: 560px) { .dock { display: none; } .ask-bar { bottom: 10px; } body:has(.ask-bar) { padding-bottom: 80px; } }
