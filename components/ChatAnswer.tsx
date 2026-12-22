@@ -73,7 +73,7 @@ function moments(source: AnswerSource) {
     .map((citation) => ({ label: formatTimestamp(citation.startSeconds), href: `${source.url}${source.url.includes("?") ? "&" : "?"}t=${Math.floor(citation.startSeconds)}s` }));
 }
 
-function SourceRow({ pick, number, video, onOpen }: { pick: ResolvedPick; number: number; video?: AppVideo; onOpen: (source: AnswerSource) => void }) {
+function SourceCard({ pick, number, video, onOpen }: { pick: ResolvedPick; number: number; video?: AppVideo; onOpen: (source: AnswerSource) => void }) {
   const { source } = pick;
   const times = moments(source);
   return <li className="answer-source">
@@ -81,10 +81,8 @@ function SourceRow({ pick, number, video, onOpen }: { pick: ResolvedPick; number
       <span className="answer-source-art" style={video?.thumbnailUrl ? { backgroundImage: `url("${video.thumbnailUrl}")` } : undefined}>{!video?.thumbnailUrl && kindName(source)}</span>
       <span className="answer-source-text"><span className="answer-source-label"><b className="cite-num">{number}</b>{pick.label || kindName(source)}</span><strong>{source.title}</strong>{pick.reason && <small>{pick.reason}</small>}</span>
     </button>
-    {(source.url || times.length > 0) && <span className="answer-source-links">
-      {times.map((time) => <a key={time.href} href={time.href} target="_blank" rel="noreferrer" title="Ver ese momento en YouTube">{time.label}</a>)}
-      {source.url && <a href={source.url} target="_blank" rel="noreferrer" title="Abrir el original" aria-label={`Abrir el original de ${source.title}`}><ArrowUpRight size={15} /></a>}
-    </span>}
+    {times.length > 0 && <span className="answer-source-times">{times.map((time) => <a key={time.href} href={time.href} target="_blank" rel="noreferrer" title="Ver ese momento en YouTube">{time.label}</a>)}</span>}
+    {source.url && <a className="answer-source-original" href={source.url} target="_blank" rel="noreferrer" title="Abrir el original" aria-label={`Abrir el original de ${source.title}`}><ArrowUpRight size={15} /></a>}
   </li>;
 }
 
@@ -131,15 +129,15 @@ export function ChatAnswer({ message, questions, videos, last, onOpenSource, onA
   // Lo citado en el texto que no quedó en ninguna lista también se puede abrir.
   const others = sources.filter((source) => !shown.has(source)).map((source): ResolvedPick => ({ source, label: "", reason: "" }));
   const extra = picks.length ? [...related, ...others] : related.length ? related : [];
-  const rows = (list: ResolvedPick[]) => <ul className="answer-sources">{list.map((pick) => <SourceRow key={pick.source.videoId || pick.source.title} pick={pick} number={sources.indexOf(pick.source) + 1} video={videoOf(pick.source)} onOpen={open} />)}</ul>;
+  const cards = (list: ResolvedPick[]) => <ul className="answer-sources">{list.map((pick) => <SourceCard key={pick.source.videoId || pick.source.title} pick={pick} number={sources.indexOf(pick.source) + 1} video={videoOf(pick.source)} onOpen={open} />)}</ul>;
   const details = (id: string) => { const summary = videos.find((video) => video.id === id)?.summary; return summary ? [summary.gist, ...(summary.keyPoints || []).slice(0, 3).map((point) => point.text)] : []; };
 
   return <div className="chat-answer">
     <AnswerText content={parsed.body} sources={sources} onOpen={open} />
-    {picks.length > 0 && <section><h5>Lo que mejor responde</h5>{rows(picks)}</section>}
+    {picks.length > 0 && <section><h5>Lo que mejor responde</h5>{cards(picks)}</section>}
     {parsed.missing && <div className="answer-missing"><b>Lo que falta</b><AnswerText content={parsed.missing} sources={sources} onOpen={open} /></div>}
-    {extra.length > 0 && <details className="answer-more"><summary><ChevronRight size={14} />También relacionados · {extra.length}</summary>{rows(extra)}</details>}
-    {!picks.length && others.length > 0 && <details className="answer-more" open={others.length <= 3}><summary><ChevronRight size={14} />Fuentes · {others.length}</summary>{rows(others)}</details>}
+    {extra.length > 0 && <details className="answer-more"><summary><ChevronRight size={14} />También relacionados · {extra.length}</summary>{cards(extra)}</details>}
+    {!picks.length && others.length > 0 && <details className="answer-more" open={others.length <= 3}><summary><ChevronRight size={14} />Fuentes · {others.length}</summary>{cards(others)}</details>}
     <div className="answer-actions">
       <ActionButton icon={<UserRound size={12} />} label="Copiar para una persona" done="Copiado" title="Un mensaje breve con los enlaces y por qué mirar cada uno" run={() => navigator.clipboard.writeText(briefForPerson(content, citations))} />
       <ActionButton icon={<Sparkles size={12} />} label="Copiar para una IA" done="Copiado" title="Tu pregunta, lo que dice cada fuente, los enlaces y lo que falta" run={() => navigator.clipboard.writeText(briefForAI(content, citations, questions.slice(-5), details))} />

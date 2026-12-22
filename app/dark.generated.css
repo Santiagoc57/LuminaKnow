@@ -1075,13 +1075,13 @@ html[data-theme="dark"] .answer-text code { background: hsl(42 4% 15%); }
 html[data-theme="dark"] .answer-table { background: hsl(0 0% 20%); }
 html[data-theme="dark"] .answer-table th, html[data-theme="dark"] .answer-table td { color: hsl(38 2% 82%); }
 html[data-theme="dark"] .answer-table th { color: hsl(36 6% 64%); }
-html[data-theme="dark"] .answer-sources { background: hsl(0 0% 20%); }
-html[data-theme="dark"] .answer-source:hover { background: hsl(40 8% 18%); }
+html[data-theme="dark"] .answer-source { background: hsl(0 0% 20%); }
+html[data-theme="dark"] .answer-source:hover { border-color: hsl(39 4% 22%); }
 html[data-theme="dark"] .answer-source-art { background: hsl(42 4% 15%) center/cover no-repeat; color: hsl(36 6% 64%); }
 html[data-theme="dark"] .answer-source-text strong { color: hsl(33 3% 85%); }
 html[data-theme="dark"] .answer-source-text small { color: hsl(37 6% 59%); }
-html[data-theme="dark"] .answer-source-links a { color: hsl(36 6% 64%); }
-html[data-theme="dark"] .answer-source-links a:hover { background: hsl(42 4% 15%); }
+html[data-theme="dark"] .answer-source-original { background: hsl(0 0% 20%); color: hsl(38 2% 82%); }
+html[data-theme="dark"] .answer-source-times a { background: hsl(42 4% 15%); color: hsl(38 2% 82%); }
 html[data-theme="dark"] .answer-missing > b { color: hsl(36 6% 64%); }
 html[data-theme="dark"] .answer-more summary { color: hsl(36 6% 64%); }
 html[data-theme="dark"] .answer-next button { background: hsl(0 0% 20%); color: hsl(38 2% 82%); }

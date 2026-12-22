@@ -35,7 +35,8 @@ ditto "$TEMPLATE" "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app"
 # macOS 14 y anteriores no redondean los iconos: se usa la versión ya redondeada.
 R="${LUMINA_APPS_DIR:-/Applications}/LUMINA.app/Contents/Resources"
 [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 26 ] && [ -f "$R/LUMINA-rounded.icns" ] && cp "$R/LUMINA-rounded.icns" "$R/LUMINA.icns"
-xattr -dr com.apple.quarantine "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app" 2>/dev/null || true
+# iCloud deja atributos que impiden firmar la app: se quitan todos.
+xattr -cr "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app" 2>/dev/null || true
 codesign --force --deep --sign - "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app" >/dev/null 2>&1 || true
 echo "Listo. Abriendo LUMINA…"
 [ -n "$LUMINA_NO_OPEN" ] || open "${LUMINA_APPS_DIR:-/Applications}/LUMINA.app"
