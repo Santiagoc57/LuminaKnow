@@ -3524,5 +3524,10 @@ button.cite-num:hover { background: var(--accent); color: #fff; }
 .answer-next button { min-height: 34px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: #48443d; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
 .answer-next button:hover { border-color: var(--accent); color: var(--accent-dark); }
 @media (max-width: 720px) {
-  .answer-sources { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  /* En pantalla angosta, tarjetas horizontales: imagen a la izquierda y texto al lado. */
+  .answer-sources { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .answer-source-open { flex-direction: row; align-items: stretch; }
+  .answer-source-art { width: 108px; min-height: 104px; flex: none; aspect-ratio: auto; }
+  .answer-source-text { flex: 1; padding: 12px 14px 13px; align-content: center; gap: 4px; }
+  .answer-source-original { top: 7px; right: auto; left: 7px; }
 }

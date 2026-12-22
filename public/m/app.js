@@ -439,7 +439,10 @@
     return html;
   }
   function sourcesHtml(sources) {
-    return sources && sources.length ? `<div class="answer-sources">${sources.map((source) => `<button class="chip" data-open="${escapeHtml(source.id)}">${escapeHtml(source.title.slice(0, 48))}</button>`).join("")}</div>` : "";
+    const card = (source) => `<button class="source-card" data-open="${escapeHtml(source.id)}"><span class="source-art" data-thumb="${escapeHtml(source.id)}"></span><span class="source-text">${source.label ? `<em>${escapeHtml(source.label)}</em>` : ""}<strong>${escapeHtml(source.title)}</strong>${source.reason ? `<small>${escapeHtml(source.reason)}</small>` : ""}</span></button>`;
+    const best = (sources || []).filter((source) => source.group === "best");
+    const more = (sources || []).filter((source) => source.group !== "best");
+    return `${best.length ? `<h5>Lo que mejor responde</h5><div class="source-cards">${best.map(card).join("")}</div>` : ""}${more.length ? `<details class="source-more" ${best.length ? "" : "open"}><summary>${best.length ? "También relacionados" : "Fuentes"} · ${more.length}</summary><div class="source-cards">${more.map(card).join("")}</div></details>` : ""}`;
   }
   const chatLog = [];
   let asking = false;
@@ -456,11 +459,12 @@
   function askView(queueCount) {
     app.innerHTML = `${tabs(queueCount)}
       ${connection.state !== "online" ? `<div class="card empty">El chat lo responde tu Mac: funciona cuando estás en casa.</div>` : ""}
-      <div class="chat">${chatLog.length ? chatLog.map((entry) => `<div class="q">${escapeHtml(entry.question)}</div>${entry.answer ? entry.answer.error ? `<div class="a error">${escapeHtml(entry.answer.error)}</div>` : `<div class="a">${answerHtml(entry.answer.content)}${sourcesHtml(entry.answer.sources)}</div>` : `<div class="a muted">Buscando en tu biblioteca…</div>`}`).join("")
+      <div class="chat">${chatLog.length ? chatLog.map((entry) => `<div class="q">${escapeHtml(entry.question)}</div>${entry.answer ? entry.answer.error ? `<div class="a error">${escapeHtml(entry.answer.error)}</div>` : `<div class="a">${answerHtml(entry.answer.content)}</div>${sourcesHtml(entry.answer.sources)}` : `<div class="a muted">Buscando en tu biblioteca…</div>`}`).join("")
         : `<div class="card empty">Pregunta a toda tu biblioteca. Te respondo con lo que has guardado y te muestro de dónde sale.</div>`}</div>
       <form id="ask" class="ask-form"><textarea id="question" rows="2" placeholder="¿Qué he guardado sobre…?" ${asking ? "disabled" : ""}></textarea><button ${asking ? "disabled" : ""}>Preguntar</button></form>`;
     bindTabs();
     app.querySelectorAll("[data-open]").forEach((button) => button.addEventListener("click", () => openDetail(button.dataset.open)));
+    void paintThumbs(app);
     document.getElementById("ask").addEventListener("submit", async (event) => {
       event.preventDefault();
       const question = document.getElementById("question").value.trim();

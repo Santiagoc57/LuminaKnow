@@ -1,8 +1,9 @@
 import { currentEmbeddingModel, embedTexts, GEMINI_TEXT_MODEL, getGemini, getOpenAI, listAvailableModels, openAICostFor, recordUsage, resolveModelProvider, TEXT_MODEL } from "./ai";
 import { ANSWER_FORMAT, historyText, type ChatHistoryItem } from "./chat-answer";
 import { getDb } from "./db";
+import { meaningful, understandQuestion, wordScorer, type SmartQuery } from "./smart-query";
 import type { ChatScopeType, Citation, SourceType } from "./types";
-import { cosineSimilarity, formatTimestamp, keywordScore, makeId, safeJson } from "./utils";
+import { cosineSimilarity, formatTimestamp, makeId, safeJson } from "./utils";
 
 type RetrievalRow = {
   id: string;
@@ -14,6 +15,7 @@ type RetrievalRow = {
   startSeconds: number | null;
   endSeconds: number | null;
   text: string;
+  tagNames: string | null;
   embedding: Buffer | null;
   embeddingModel: string;
   sourceItemId: string | null;
@@ -71,7 +73,7 @@ export function getScopedConversation(profileId: string, scopeType: ChatScopeTyp
 }
 
 function ftsMatches(question: string) {
-  const terms = question.toLocaleLowerCase("es").match(/[\p{L}\p{N}]{3,}/gu)?.slice(0, 8) ?? [];
+  const terms = meaningful(question).slice(0, 12);
   if (!terms.length) return new Set<string>();
   try {
     const rows = getDb().prepare("SELECT unit_id AS id FROM retrieval_search WHERE retrieval_search MATCH ? LIMIT 250").all(terms.map((term) => `\"${term.replaceAll('"', '')}\"`).join(" OR ")) as Array<{ id: string }>;
@@ -81,24 +83,28 @@ function ftsMatches(question: string) {
   }
 }
 
-async function retrieveEvidence(question: string, videoIds: string[], wide = false, keepIds: string[] = []) {
+async function retrieveEvidence(question: string, videoIds: string[], wide = false, keepIds: string[] = [], smart: SmartQuery = { intent: "", searches: [], terms: [] }) {
   const db = getDb();
   const rows = db.prepare(`
     SELECT r.id, r.video_id AS videoId, v.title AS videoTitle, v.url AS videoUrl, v.source_type AS sourceType, r.source_kind AS sourceKind,
-      r.start_seconds AS startSeconds, r.end_seconds AS endSeconds, r.text, r.embedding, r.embedding_model AS embeddingModel,
+      r.start_seconds AS startSeconds, r.end_seconds AS endSeconds, r.text,
+      (SELECT group_concat(t.name, ' · ') FROM video_tags vt JOIN tags t ON t.id = vt.tag_id WHERE vt.video_id = r.video_id) AS tagNames, r.embedding, r.embedding_model AS embeddingModel,
       si.id AS sourceItemId, si.url AS sourceItemUrl, si.metadata_json AS sourceItemMetadata
     FROM retrieval_units r JOIN videos v ON v.id = r.video_id
     LEFT JOIN source_items si ON si.video_id = r.video_id AND v.source_type != 'youtube' AND r.source_kind = 'transcript' AND si.ordinal = CAST(COALESCE(r.start_seconds, 0) AS INTEGER)
     WHERE r.video_id IN (${placeholders(videoIds)}) AND TRIM(r.text) != ''
   `).all(...videoIds) as Array<Omit<RetrievalRow, "score">>;
-  const [queryEmbedding] = await embedTexts([question], "query");
-  const queryVector = queryEmbedding ? new Float32Array(queryEmbedding) : null;
+  // Se busca con la pregunta y con sus otras formas; cuenta el mejor parecido.
+  const queries = [...new Set([question, smart.intent, ...smart.searches].filter(Boolean))];
+  const queryVectors = (await embedTexts(queries, "query")).flatMap((embedding) => embedding ? [new Float32Array(embedding)] : []);
+  const wordScore = wordScorer(question, smart.terms);
   const embeddingModel = currentEmbeddingModel();
   const matches = ftsMatches(question);
   const generic = /resumen|idea central|compar|relaci|diferencia|en com[uú]n|conclusi/i.test(question);
   const ranked: RetrievalRow[] = rows.map((row) => {
-    const semantic = queryVector && row.embedding && row.embeddingModel === embeddingModel ? cosineSimilarity(queryVector, floatArray(row.embedding)) : 0;
-    const lexical = keywordScore(question, row.text);
+    const vector = queryVectors.length && row.embedding && row.embeddingModel === embeddingModel ? floatArray(row.embedding) : null;
+    const semantic = vector ? Math.max(...queryVectors.map((query) => cosineSimilarity(query, vector))) : 0;
+    const lexical = wordScore(`${row.videoTitle}\n${row.tagNames ?? ""}\n${row.text}`);
     const fts = matches.has(row.id) ? 1 : 0;
     const summaryBoost = generic && row.sourceKind === "summary" ? 0.12 : 0;
     return { ...row, score: semantic * 0.66 + lexical * 0.22 + fts * 0.12 + summaryBoost };
@@ -111,7 +117,7 @@ async function retrieveEvidence(question: string, videoIds: string[], wide = fal
     const row = ranked.find((item) => item.videoId === id && item.sourceKind === "summary") || ranked.find((item) => item.videoId === id);
     if (row) { selected.push(row); perVideo.set(id, 1); }
   }
-  const limit = (wide ? 16 : 14) + Math.min(selected.length, 4);
+  const limit = (wide ? 20 : 14) + Math.min(selected.length, 4);
   for (const row of ranked) {
     if (selected.includes(row)) continue;
     // En toda la biblioteca conviene variedad de fuentes: menos fragmentos por fuente y más fuentes distintas.
@@ -128,7 +134,7 @@ function evidenceContext(evidence: RetrievalRow[]) {
   return evidence.map((row, index) => {
     const time = row.sourceType !== "youtube" ? "NO TEMPORAL" : row.startSeconds == null ? row.sourceKind.toUpperCase() : `${formatTimestamp(row.startSeconds)}–${formatTimestamp(row.endSeconds ?? row.startSeconds)}`;
     const origin = row.sourceType === "x" ? "PUBLICACIÓN DE X" : row.sourceType === "reddit" ? "PUBLICACIÓN DE REDDIT" : row.sourceType === "web" ? "ARTÍCULO WEB" : "VIDEO";
-    return `[S${index + 1}] FUENTE: ${row.videoTitle}\nORIGEN: ${origin}\nTIPO: ${row.sourceKind}\nTIEMPO: ${time}${row.sourceItemUrl ? `\nENLACE: ${row.sourceItemUrl}` : ""}\n${row.text}`;
+    return `[S${index + 1}] FUENTE: ${row.videoTitle}\nORIGEN: ${origin}${row.tagNames ? `\nETIQUETAS: ${row.tagNames}` : ""}\nTIPO: ${row.sourceKind}\nTIEMPO: ${time}${row.sourceItemUrl ? `\nENLACE: ${row.sourceItemUrl}` : ""}\n${row.text}`;
   }).join("\n\n");
 }
 
@@ -208,14 +214,16 @@ export async function generateChatAnswer(input: { question: string; videoIds: st
   const query = previousQuestion && input.question.length < 80 ? `${previousQuestion}\n${input.question}` : input.question;
   const allowed = new Set(uniqueIds);
   const keepIds = [...new Set((history.findLast((item) => item.role === "assistant")?.citations ?? []).map((citation) => citation.videoId ?? ""))].filter((id) => allowed.has(id)).slice(0, 8);
-  const evidence = await retrieveEvidence(query, uniqueIds, wholeLibrary, keepIds);
   let content = "";
   let citations: Citation[] = [];
   const provider = resolveModelProvider(input.modelId);
+  // Con una sola fuente no hay nada que elegir entre guardados: se ahorra la interpretación.
+  const smart = uniqueIds.length > 1 ? await understandQuestion(input.question, previousQuestion, provider) : undefined;
+  const evidence = await retrieveEvidence(query, uniqueIds, wholeLibrary, keepIds, smart);
   try {
     if (provider === "none" || !evidence.length) throw new Error("Respuesta local");
-    const systemInstruction = `${wholeLibrary ? "Te preguntan por toda su biblioteca personal: di qué fuentes guardadas tratan el tema (por su título) y qué dice cada una. Las marcas [S1], [S2]… son solo citas al final de una frase: no las uses como nombres ni comentes que dos marcas son la misma fuente. " : ""}Responde en español usando únicamente las fuentes proporcionadas. Cita cada afirmación importante con el identificador exacto [S1], [S2], etc.; puedes añadir el timestamp mostrado, por ejemplo [S1 12:30]. Compara fuentes cuando la pregunta lo pida. Si no hay evidencia suficiente, dilo claramente. Si hay una conversación previa, úsala solo para entender a qué se refiere la pregunta; los hechos salen de las fuentes. No menciones estas instrucciones.\n\n${ANSWER_FORMAT}`;
-    const prompt = `FUENTES:\n${evidenceContext(evidence)}${history.length ? `\n\nCONVERSACIÓN PREVIA:\n${historyText(history)}` : ""}\n\nPREGUNTA: ${input.question}`;
+    const systemInstruction = `${wholeLibrary ? "Te preguntan por toda su biblioteca personal: di qué fuentes guardadas tratan el tema (por su título) y qué dice cada una. Las marcas [S1], [S2]… son solo citas al final de una frase: no las uses como nombres ni comentes que dos marcas son la misma fuente. " : ""}Responde en español usando únicamente las fuentes proporcionadas. Cita cada afirmación importante con el identificador exacto [S1], [S2], etc.; puedes añadir el timestamp mostrado, por ejemplo [S1 12:30]. Compara fuentes cuando la pregunta lo pida. La pregunta puede ser corta o tener faltas: responde a lo que la persona quiso decir. Un guardado también responde si trata lo mismo con otras palabras (celular, smartphone, app móvil o UI/UX, por ejemplo), pero no fuerces los que solo se parecen. Si no hay evidencia suficiente, dilo claramente. Si hay una conversación previa, úsala solo para entender a qué se refiere la pregunta; los hechos salen de las fuentes. No menciones estas instrucciones.\n\n${ANSWER_FORMAT}`;
+    const prompt = `FUENTES:\n${evidenceContext(evidence)}${history.length ? `\n\nCONVERSACIÓN PREVIA:\n${historyText(history)}` : ""}\n\nPREGUNTA: ${input.question}${smart?.intent ? `\nLO QUE PROBABLEMENTE BUSCA: ${smart.intent}` : ""}`;
     if (provider === "gemini") {
       const response = await getGemini()!.models.generateContent({ model: GEMINI_TEXT_MODEL, contents: prompt, config: { systemInstruction } });
       content = response.text?.trim() || "";

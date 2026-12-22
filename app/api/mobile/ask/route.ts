@@ -15,8 +15,11 @@ export async function POST(request: Request) {
     // Las marcas [S1] no le dicen nada al celular: se quitan y las fuentes van aparte, primero las recomendadas.
     const found = answerSources(answer.content, answer.citations);
     const { picks, related } = resolvePicks(parseAnswer(answer.content), found);
-    const sources = [...new Set([...picks, ...related].map((pick) => pick.source).concat(found))].filter((source) => source.videoId).map((source) => ({ id: source.videoId, title: source.title }));
-    const content = readableAnswer(answer.content, answer.citations).replace(/[ \t]+[—–-][ \t]*(?=[.:,*]|$)/gm, "")
+    const listed = new Set([...picks, ...related].map((pick) => pick.source));
+    const card = (group: "best" | "more") => (pick: (typeof picks)[number]) => ({ id: pick.source.videoId, title: pick.source.title, label: pick.label, reason: pick.reason, group });
+    const others = found.filter((source) => !listed.has(source)).map((source) => ({ source, label: "", reason: "" }));
+    const sources = [...picks.map(card("best")), ...[...related, ...others].map(card("more"))].filter((source) => source.id);
+    const content = readableAnswer(answer.content, answer.citations, undefined, false).replace(/[ \t]+[—–-][ \t]*(?=[.:,*]|$)/gm, "")
       // En el celular una tabla no cabe: cada fila pasa a ser un punto de la lista.
       .replace(/^\s*\|?[\s:|-]*--[\s:|-]*\n/gm, "").replace(/^\s*\|(.+)\|\s*$/gm, (_, row: string) => `- ${row.split("|").map((cell) => cell.trim()).filter(Boolean).join(" · ")}`);
     return extensionJson(request, { content, sources });

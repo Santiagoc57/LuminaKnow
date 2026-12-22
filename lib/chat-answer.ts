@@ -93,7 +93,7 @@ function shortLabel(label: string, title: string) {
 const pickLine = (pick: ResolvedPick) => `- **${pick.source.title}**${pick.reason ? `: ${pick.reason}` : ""}`;
 
 // Respuesta legible sin marcas de sección, para el celular y las notas. «mark» decide qué queda de cada cita.
-export function readableAnswer(content: string, citations: Citation[], mark: (source: AnswerSource, index: number) => string = () => "") {
+export function readableAnswer(content: string, citations: Citation[], mark: (source: AnswerSource, index: number) => string = () => "", lists = true) {
   const parsed = parseAnswer(content);
   const sources = answerSources(content, citations);
   const { picks, related } = resolvePicks(parsed, sources);
@@ -104,8 +104,8 @@ export function readableAnswer(content: string, citations: Citation[], mark: (so
   }).replace(/[ \t]+([.,:;])/g, "$1");
   return [
     cite(parsed.body),
-    picks.length ? `### Lo que mejor responde\n${picks.map(pickLine).join("\n")}` : "",
-    related.length ? `### También relacionados\n${related.map(pickLine).join("\n")}` : "",
+    lists && picks.length ? `### Lo que mejor responde\n${picks.map(pickLine).join("\n")}` : "",
+    lists && related.length ? `### También relacionados\n${related.map(pickLine).join("\n")}` : "",
     parsed.missing ? `**Lo que falta:** ${cite(parsed.missing)}` : "",
   ].filter(Boolean).join("\n\n");
 }
