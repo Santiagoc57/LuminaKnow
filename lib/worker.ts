@@ -1,4 +1,5 @@
 import { downloadTikTokVideo, downloadXVideo, X_VIDEO_THUMB } from "./transcript";
+import { localClip } from "./clip-format";
 import { prefersAIHeadline } from "./headline";
 import { getDb, refreshVideoSearch } from "./db";
 import { currentEmbeddingModel, embedTexts, getAIProvider, summarizeVideo, transcribeFiles } from "./ai";
@@ -296,6 +297,7 @@ async function runMetadataJob(jobId: string, videoId: string) {
   const db = getDb();
   const video = db.prepare("SELECT url, source_type AS sourceType FROM videos WHERE id = ?").get(videoId) as { url: string; sourceType: string } | undefined;
   if (!video) return;
+  if (localClip(video.url)) return runAudioJob(jobId, videoId);
   updateJob(jobId, "running");
   updateVideo(videoId, "extracting", { error: "" });
   // Videos de YouTube y también podcasts o audios (yt-dlp sabe leer ambos).
@@ -340,7 +342,14 @@ async function runAudioJob(jobId: string, videoId: string) {
   if (!video) return;
   updateJob(jobId, "running");
   updateVideo(videoId, "extracting", { error: "" });
-  await transcribeAudio(videoId, video.url, video);
+  try {
+    await transcribeAudio(videoId, video.url, video);
+  } catch (error) {
+    // Un video sin voz sigue sirviendo: queda guardado y se puede ver, solo que sin transcripción.
+    if (!localClip(video.url) || !(error instanceof Error) || !/habla reconocible|leer el sonido/.test(error.message)) throw error;
+    updateVideo(videoId, "needs_transcript", { error: error.message });
+    refreshVideoSearch(videoId);
+  }
   updateJob(jobId, "complete");
 }
 

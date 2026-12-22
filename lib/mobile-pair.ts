@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { getDb } from "./db";
-import { createExtensionToken } from "./extension-auth";
+import { addMobileDevice } from "./mobile-devices";
 
 // Vincular el celular: la Mac muestra un código de 6 cifras que vale 10 minutos y cinco intentos.
 // El celular lo cambia por su propio código de acceso, que se puede revocar sin tocar la extensión.
@@ -25,7 +25,7 @@ export function createPairCode(profileId: string) {
   return { code, expiresAt: new Date(expires).toISOString() };
 }
 
-export function redeemPairCode(code: string) {
+export function redeemPairCode(code: string, deviceName = "") {
   const row = getDb().prepare("SELECT value FROM settings WHERE key = ?").get(KEY) as { value: string } | undefined;
   const pending = row ? JSON.parse(row.value) as Pending : null;
   if (!pending || pending.expires < Date.now()) { save(null); throw new Error("El código venció. Genera uno nuevo en Ajustes de LUMINA en tu Mac."); }
@@ -36,5 +36,5 @@ export function redeemPairCode(code: string) {
     throw new Error(pending.attempts >= MAX_ATTEMPTS ? "Demasiados intentos. Genera un código nuevo en tu Mac." : "Ese código no coincide.");
   }
   save(null);
-  return createExtensionToken(pending.profileId, "mobile");
+  return addMobileDevice(pending.profileId, deviceName);
 }

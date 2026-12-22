@@ -1,7 +1,7 @@
 /* Service worker de LUMINA en el celular: recibe lo compartido aunque la Mac no esté al alcance. */
 importScripts("/m/core.js");
 
-const CACHE = "lumina-m-v12";
+const CACHE = "lumina-m-v13";
 const SHELL = ["/m/index.html", "/m/app.js", "/m/core.js", "/m/app.css", "/m/manifest.webmanifest", "/m/icon-192.png", "/m/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -28,14 +28,14 @@ async function flushAndNotify() {
 
 async function handleShare(event) {
   const form = await event.request.formData();
-  const count = await LuminaCore.enqueueShare({
+  const { count, batch, rejected } = await LuminaCore.enqueueShare({
     title: String(form.get("title") || ""),
     text: String(form.get("text") || ""),
     url: String(form.get("url") || ""),
     files: form.getAll("files"),
   });
   event.waitUntil(flushAndNotify());
-  return Response.redirect(`/m/index.html?shared=${count}`, 303);
+  return Response.redirect(`/m/index.html?shared=${count}&batch=${batch}&rejected=${rejected}`, 303);
 }
 
 self.addEventListener("fetch", (event) => {

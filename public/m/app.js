@@ -64,7 +64,7 @@
     await render();
   }
 
-  async function sendNow() {
+  async function sendNow({ quiet = false } = {}) {
     const button = document.getElementById("send");
     if (button) { button.disabled = true; button.textContent = "Enviando…"; }
     let result;
@@ -81,12 +81,19 @@
     if (result) {
       if (result.state === "away") connection = { state: "away" };
       if (result.state === "revoked") connection = { state: "revoked" };
-      if (result.sent) toast(result.sent === 1 ? "Enviado a tu Mac" : `${result.sent} enviados a tu Mac`);
-      else if (result.state === "away" && result.pending) toast("Tu Mac no está al alcance. Queda en la bandeja.");
+      if (quiet) { /* el panel de guardado ya cuenta cómo va */ }
+      else if (result.sent) toast(result.sent === 1 ? "Ya está en tu Mac" : `${result.sent} ya están en tu Mac`);
+      else if (result.state === "away" && result.pending) toast("En espera: se envía cuando tu Mac esté al alcance.");
     }
     inboxKey = ""; // el botón «Enviando…» debe volver a su estado
     await render();
     if (result && result.sent) setTimeout(() => void sync(), 1500);
+  }
+
+  // Nombre para reconocerlo en el Mac entre varios celulares (el modelo, si Android lo dice).
+  async function deviceName() {
+    try { const data = await navigator.userAgentData.getHighEntropyValues(["model"]); if (data.model) return data.model; } catch { /* el navegador no lo dice */ }
+    return /iPhone/.test(navigator.userAgent) ? "iPhone" : "Celular";
   }
 
   function pairView() {
@@ -109,7 +116,7 @@
       const error = document.getElementById("pair-error");
       error.textContent = "";
       try {
-        const response = await fetch("/api/mobile/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+        const response = await fetch("/api/mobile/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, name: await deviceName() }) });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "No se pudo vincular.");
         await core.setMeta("token", data.token);
@@ -136,12 +143,15 @@
     return `<nav class="dock" role="tablist">${tab("library", "Biblioteca")}${tab("search", "Buscar")}<button class="dock-add" id="add" aria-label="Guardar algo">+</button>${tab("ask", "Preguntar")}${tab("inbox", "Bandeja")}</nav>`;
   }
 
+  const REJECTED = "LUMINA acepta fotos, PDF, audio y video de hasta 300 MB.";
+
   function addSheet() {
     const box = document.createElement("div");
     box.className = "add-sheet";
     box.innerHTML = `<div class="add-panel" role="dialog" aria-label="Guardar en LUMINA">
       <label class="add-opt"><span>📷</span><div><strong>Escanear o tomar foto</strong><small>Un libro, una nota, una pizarra: LUMINA lee el texto</small></div><input type="file" accept="image/*" capture="environment" hidden data-files></label>
       <label class="add-opt"><span>🖼</span><div><strong>Capturas y fotos</strong><small>Elige una o varias de tu galería</small></div><input type="file" accept="image/*" multiple hidden data-files></label>
+      <label class="add-opt"><span>📎</span><div><strong>PDF, audio o video</strong><small>LUMINA lo lee o lo transcribe</small></div><input type="file" accept="application/pdf,audio/*,video/*" multiple hidden data-files></label>
       <button class="add-opt" data-paste><span>🔗</span><div><strong>Pegar enlace</strong><small>Tweet, TikTok, web… lo que copiaste</small></div></button>
       <button class="add-opt" data-note><span>✎</span><div><strong>Nota rápida</strong><small>Una idea antes de que se escape</small></div></button>
       <form class="add-note" hidden><textarea rows="4" placeholder="Escribe tu idea…"></textarea><button>Guardar nota</button></form>
@@ -149,25 +159,31 @@
     document.body.appendChild(box);
     const close = () => box.remove();
     box.addEventListener("click", (event) => { if (event.target === box) close(); });
-    const done = async (count, message) => { if (!count) return; close(); toast(message); await sendNow(); };
+    const done = async (share) => {
+      if (share.rejected) toast(REJECTED);
+      if (!share.count) return;
+      close();
+      await render();
+      savePanel(share.batch);
+      await sendNow({ quiet: true });
+    };
     box.querySelectorAll("[data-files]").forEach((input) => input.addEventListener("change", async () => {
       const files = [...input.files];
-      const count = await core.enqueueShare({ files });
-      await done(count, count === 1 ? "Guardando en LUMINA…" : `Guardando ${count} imágenes…`);
+      await done(await core.enqueueShare({ files }));
     }));
     box.querySelector("[data-paste]").addEventListener("click", async () => {
       let text = "";
       try { text = await navigator.clipboard.readText(); } catch { text = ""; }
       if (!core.firstUrl(text)) text = window.prompt("Pega el enlace", text) || "";
       if (!core.firstUrl(text)) { if (text) toast("No encontré un enlace en eso."); return; }
-      await done(await core.enqueueShare({ text }), "Guardando enlace…");
+      await done(await core.enqueueShare({ text }));
     });
     const form = box.querySelector(".add-note");
     box.querySelector("[data-note]").addEventListener("click", () => { form.hidden = false; form.querySelector("textarea").focus(); });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const text = form.querySelector("textarea").value.trim();
-      if (text) await done(await core.enqueueShare({ text }), "Nota guardada");
+      if (text) await done(await core.enqueueShare({ text }));
     });
   }
 
@@ -189,13 +205,15 @@
     return items;
   }
 
+  const brandClass = (item) => item.brand ? ` b-${item.brand}` : "";
+
   function card(item) {
     // Sin imagen (notas, hilos de texto): se ve el texto, como una tarjeta de lectura.
     const text = item.type === "note" ? (item.note ? item.note.content : item.title) : item.gist;
     const body = item.thumb
-      ? `<span class="cover" data-thumb="${escapeHtml(item.id)}"></span>`
+      ? `<span class="cover" data-thumb="${escapeHtml(item.id)}">${item.media === "video" ? `<i class="play-mark" aria-hidden="true">▶</i>` : ""}</span>`
       : `<p class="note-text">${escapeHtml((text || typeLabel(item.type)).slice(0, 220))}</p>`;
-    return `<button class="tile${item.thumb ? "" : " is-text"}${item.type === "note" ? " is-note" : ""}" data-open="${escapeHtml(item.id)}">
+    return `<button class="tile${brandClass(item)}${item.thumb ? "" : " is-text"}${item.type === "note" ? " is-note" : ""}" data-open="${escapeHtml(item.id)}">
       ${body}
       <span class="tile-meta"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.author || typeLabel(item.type))}${item.consumedAt ? " · leído" : ""}</small></span>
     </button>`;
@@ -286,16 +304,18 @@
     sheet.innerHTML = `
       <div class="sheet-bar"><button class="icon" id="back" aria-label="Volver">←</button><span class="muted">${escapeHtml(typeLabel(item.type))}</span></div>
       <article class="detail">
-        ${item.type === "note" ? "" : item.thumb ? `<span class="hero" data-thumb="${escapeHtml(item.id)}"></span>` : ""}
-        <h1>${escapeHtml(item.title)}</h1>
+        ${item.media === "video" ? `<div id="player"><button class="hero hero-play" data-play data-thumb="${escapeHtml(item.id)}" aria-label="Reproducir"><i>▶</i></button></div>` : item.type === "note" ? "" : item.thumb ? `<span class="hero" data-thumb="${escapeHtml(item.id)}"></span>` : ""}
+        <h1 class="${brandClass(item).trim()}">${escapeHtml(item.title)}</h1>
+        ${item.media === "audio" ? `<div id="player"><button class="soft" data-play>▶ Escuchar</button></div>` : ""}
         <p class="muted">${escapeHtml(item.author || "")}${item.author ? " · " : ""}Guardado ${escapeHtml(new Date(item.createdAt).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }))}</p>
         ${item.tags.length ? `<div class="tags">${item.tags.map((tag) => `<button class="tag" data-tag="${escapeHtml(tag.name)}">${tag.catalog ? "◆ " : ""}${escapeHtml(tag.name)}</button>`).join("")}</div>` : ""}
         <div class="row actions-row">
+          ${item.media === "pdf" ? `<button id="open-pdf">Abrir PDF</button>` : ""}
           ${item.url ? `<a class="button" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Abrir original</a>` : ""}
           ${item.type === "note" ? "" : `<button class="soft${item.consumedAt ? " on" : ""}" id="consume">${item.consumedAt ? "✓ Leído" : "Ya leí esto"}</button>`}
           <button class="soft${item.pinned ? " on" : ""}" id="pin">${item.pinned ? "✓ En mente" : "En mente"}</button>
         </div>
-        ${item.gist ? `<section><h2>Resumen</h2><p>${escapeHtml(item.gist)}</p>${list(item.points)}</section>` : item.status !== "ready" && item.type !== "note" ? `<section><p class="muted">Aún sin resumen.</p></section>` : ""}
+        ${item.gist ? `<section><h2>Resumen</h2><p>${escapeHtml(item.gist)}</p>${list(item.points)}</section>${item.why ? `<section><h2>¿Por qué te debería importar?</h2><p>${escapeHtml(item.why)}</p></section>` : ""}` : item.status !== "ready" && item.type !== "note" ? `<section><p class="muted">Aún sin resumen.</p></section>` : ""}
         ${item.takeaways.length ? `<section><h2>Para llevarte</h2>${list(item.takeaways)}</section>` : ""}
         ${item.imageText && !item.gist ? `<section><h2>En la imagen</h2><p>${escapeHtml(item.imageText)}</p></section>` : ""}
         ${item.highlights.length ? `<section><h2>Subrayados</h2>${item.highlights.map((h) => `<blockquote>${escapeHtml(h.quote)}${h.note ? `<small>${escapeHtml(h.note)}</small>` : ""}</blockquote>`).join("")}</section>` : ""}
@@ -314,6 +334,33 @@
     document.body.classList.add("has-sheet");
     void paintThumbs(sheet);
     document.getElementById("back").addEventListener("click", () => history.back());
+    const playButton = sheet.querySelector("[data-play]");
+    if (playButton) playButton.addEventListener("click", async () => {
+      playButton.disabled = true;
+      playButton.insertAdjacentHTML("afterend", `<p class="muted" data-wait>Pidiéndolo a tu Mac…</p>`);
+      const result = await core.play(item.id);
+      const player = document.getElementById("player");
+      if (view.detailId !== item.id || !player) return;
+      if (result.error) { playButton.disabled = false; player.querySelector("[data-wait]").textContent = result.error; return; }
+      const media = document.createElement(result.kind === "audio" ? "audio" : "video");
+      media.controls = true;
+      media.playsInline = true;
+      media.className = "player";
+      media.src = result.url;
+      media.addEventListener("error", () => { const warn = document.createElement("p"); warn.className = "muted"; warn.textContent = "Este celular no pudo reproducirlo."; media.after(warn); }, { once: true });
+      player.replaceChildren(media);
+      media.play().catch(() => { /* espera a que toques ▶ */ });
+    });
+    const pdf = document.getElementById("open-pdf");
+    if (pdf) pdf.addEventListener("click", async () => {
+      pdf.disabled = true;
+      // La pestaña se abre ya, con el toque: si se abre después de esperar, Chrome la bloquea.
+      const tab = window.open("", "_blank");
+      const result = await core.play(item.id);
+      pdf.disabled = false;
+      if (result.error) { if (tab) tab.close(); toast(result.error); return; }
+      if (tab) tab.location.href = result.url; else location.href = result.url;
+    });
     const toggle = async (on, off, current, done) => {
       await core.queueOp({ action: current ? off : on, itemId: item.id });
       await loadLocal();
@@ -424,21 +471,69 @@
   }
 
   // Tras compartir: elegir carpeta para lo recién guardado (opcional).
-  function folderPicker(count) {
-    if (!library || !library.folders.length) return;
+  // Al guardar: dice la verdad sobre dónde está (en espera o ya en la Mac) y deja elegir carpeta y etiquetas.
+  function savePanel(batch) {
+    document.querySelectorAll(".save-panel").forEach((panel) => panel.remove());
+    const folders = library ? library.folders : [];
+    const known = (library && library.tags) || [];
+    const chosen = new Set();
     const bar = document.createElement("div");
-    bar.className = "folder-pick";
-    bar.innerHTML = `<p>¿A qué carpeta?</p><div class="chips">${library.folders.map((folder) => `<button class="chip" data-pick="${escapeHtml(folder.id)}"><i style="border-color:${escapeHtml(folder.color)}"></i>${escapeHtml(folder.name)}</button>`).join("")}</div><button class="link" data-skip>Sin carpeta</button>`;
+    bar.className = "save-panel";
+    bar.setAttribute("role", "dialog");
+    bar.setAttribute("aria-label", "Guardado");
+    bar.innerHTML = `<div class="save-head"><p class="save-state" role="status">En espera…</p><button class="link" data-done>Listo</button></div>
+      ${folders.length ? `<small class="muted">Carpeta</small><div class="chips">${folders.map((folder) => `<button class="chip" data-pick="${escapeHtml(folder.id)}"><i style="border-color:${escapeHtml(folder.color)}"></i>${escapeHtml(folder.name)}</button>`).join("")}</div>` : ""}
+      <small class="muted">Etiquetas</small>
+      <div class="save-tags"></div>
+      <form class="save-tag-form"><input type="text" maxlength="40" placeholder="Buscar o crear etiqueta…" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="Etiqueta"><button>Añadir</button></form>`;
     document.body.appendChild(bar);
-    const close = () => bar.remove();
-    bar.querySelector("[data-skip]").addEventListener("click", close);
+    const state = bar.querySelector(".save-state");
+    const input = bar.querySelector("input");
+    const tagBox = bar.querySelector(".save-tags");
+    const paintTags = () => {
+      const term = fold(input.value.trim());
+      const options = known.filter((name) => !chosen.has(name) && (!term || fold(name).includes(term))).slice(0, 8);
+      tagBox.innerHTML = [...chosen].map((name) => `<span class="tag on">✓ ${escapeHtml(name)}</span>`).join("") + options.map((name) => `<button class="tag" data-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join("");
+    };
+    const addTag = async (raw) => {
+      const typed = raw.replace(/^#+/, "").trim();
+      if (!typed || chosen.size >= 12) return;
+      const name = known.find((entry) => fold(entry) === fold(typed)) || typed;
+      chosen.add(name);
+      input.value = "";
+      paintTags();
+      await core.organizeBatch(batch, { tags: [name] });
+      void pushOps();
+    };
+    tagBox.addEventListener("click", (event) => { const button = event.target.closest("[data-name]"); if (button) void addTag(button.dataset.name); });
+    input.addEventListener("input", paintTags);
+    bar.querySelector("form").addEventListener("submit", (event) => { event.preventDefault(); void addTag(input.value); });
     bar.querySelectorAll("[data-pick]").forEach((button) => button.addEventListener("click", async () => {
-      await core.sendRecentToFolder(count, button.dataset.pick);
-      close();
-      toast(`En «${library.folders.find((folder) => folder.id === button.dataset.pick).name}»`);
-      await sendNow();
+      button.classList.add("active");
+      button.disabled = true;
+      await core.organizeBatch(batch, { folderId: button.dataset.pick });
+      void pushOps();
     }));
-    setTimeout(close, 20000);
+    const paintState = async () => {
+      if (!bar.isConnected) { clearInterval(timer); return; }
+      const now = await core.batchStatus(batch);
+      const many = now.sent + now.waiting + now.failed > 1;
+      const text = now.failed ? `No se pudo guardar: ${now.error}`
+        : now.waiting ? (connection.state === "online" ? (many ? `Enviando a tu Mac… (${now.sent} de ${now.sent + now.waiting})` : "Enviando a tu Mac…") : "En espera · se envía cuando tu Mac esté al alcance")
+        : now.sent ? (now.duplicate ? "Ya estaba en tu Mac" : many ? `✓ Los ${now.sent} ya están en tu Mac` : "✓ Ya está en tu Mac")
+        : "Se quitó de la bandeja";
+      // Solo se toca si cambió: así el lector de pantalla no lo repite cada segundo.
+      if (state.textContent !== text) state.textContent = text;
+      state.className = `save-state${now.failed ? " error" : !now.waiting && now.sent ? " done" : ""}`;
+    };
+    const timer = setInterval(() => void paintState(), 1000);
+    bar.querySelector("[data-done]").addEventListener("click", async () => {
+      if (input.value.trim()) await addTag(input.value);
+      clearInterval(timer);
+      bar.remove();
+    });
+    paintTags();
+    void paintState();
   }
 
   // ---------- Bandeja ----------
@@ -455,22 +550,22 @@
     const pendingOps = (await core.list("ops")).length;
     const thumb = (item) => {
       if (item.kind === "image" && item.blob) { if (!inboxUrls.has(item.id)) inboxUrls.set(item.id, URL.createObjectURL(item.blob)); const url = inboxUrls.get(item.id); return `<span class="thumb" style="background-image:url('${url}')"></span>`; }
-      return `<span class="thumb">${item.kind === "url" ? "↗" : "✎"}</span>`;
+      return `<span class="thumb">${item.kind === "url" ? "↗" : item.kind === "file" ? "▤" : "✎"}</span>`;
     };
-    const label = (item) => item.kind === "image" ? (item.title || item.name || "Imagen") : item.kind === "url" ? (item.title || item.url) : item.text;
+    const label = (item) => item.kind === "file" ? item.name : item.kind === "image" ? (item.title || item.name || "Imagen") : item.kind === "url" ? (item.title || item.url) : item.text;
     app.innerHTML = `${tabs(queue.length)}
       <section>
         ${queue.length ? `<div class="list">${queue.map((item) => `
           <div class="item">${thumb(item)}<div><strong>${escapeHtml(label(item))}</strong>
-            ${item.error ? `<small class="error">${escapeHtml(item.error)}</small>` : `<small>Esperando a tu Mac · ${ago(item.createdAt)}</small>`}
+            ${item.error ? `<small class="error">${escapeHtml(item.error)}</small>` : `<small>En espera de tu Mac · ${ago(item.createdAt)}</small>`}
             <span class="actions">${item.error ? `<button class="link" data-retry="${item.id}">Reintentar</button>` : ""}<button class="link" data-remove="${item.id}">Quitar</button></span>
           </div></div>`).join("")}</div>
           <div class="row" style="margin-top:12px"><button id="send">Enviar ahora</button></div>`
-          : `<div class="card empty">Nada pendiente. Comparte una foto, una captura o un enlace y elige <b>LUMINA</b>, o toca <b>+</b>.</div>`}
-        ${pendingOps ? `<p class="muted" style="margin-top:10px">${pendingOps === 1 ? "1 cambio" : `${pendingOps} cambios`} de tu biblioteca se enviarán al volver a casa.</p>` : ""}
+          : `<div class="card empty">Nada pendiente. Comparte una foto, un enlace, un PDF, un audio o un video y elige <b>LUMINA</b>, o toca <b>+</b>.</div>`}
+        ${pendingOps && connection.state !== "online" ? `<p class="muted" style="margin-top:10px">${pendingOps === 1 ? "1 cambio" : `${pendingOps} cambios`} de tu biblioteca se enviarán al volver a casa.</p>` : ""}
       </section>
-      ${sent.length ? `<section><h2>Enviado hace poco</h2><div class="list">${sent.map((item) => `
-        <div class="item"><span class="thumb">${item.kind === "image" ? "▣" : item.kind === "url" ? "↗" : "✎"}</span><div><strong>${escapeHtml(item.label)}</strong><small>${item.duplicate ? "Ya estaba en LUMINA" : "Guardado"} · ${ago(item.sentAt)}</small></div></div>`).join("")}</div></section>` : ""}
+      ${sent.length ? `<section><h2>Ya está en tu Mac</h2><div class="list">${sent.map((item) => `
+        <div class="item"><span class="thumb">${item.kind === "image" ? "▣" : item.kind === "url" ? "↗" : item.kind === "file" ? "▤" : "✎"}</span><div><strong>${escapeHtml(item.label)}</strong><small>${item.duplicate ? "Ya estaba" : "Recibido"} · ${ago(item.sentAt)}</small></div></div>`).join("")}</div></section>` : ""}
       <section class="muted" style="text-align:center">
         <button class="link" id="unpair">Desvincular este celular</button>
       </section>`;
@@ -521,7 +616,9 @@
       app.insertAdjacentHTML("afterbegin", revoked);
       document.getElementById("repair").addEventListener("click", async () => { await core.setMeta("token", null); connection = { state: "unpaired" }; await render(); });
     }
-    if (view.detailId) renderDetail();
+    // Con un video sonando o algo a medio escribir, la ficha no se repinta.
+    const writing = sheet.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA";
+    if (view.detailId && (sheet.hidden || (!writing && !sheet.querySelector(".player")))) renderDetail();
   }
 
   async function start() {
@@ -534,15 +631,18 @@
     }
     const params = new URLSearchParams(location.search);
     const shared = Number(params.get("shared") || "0");
-    if (shared) { view.tab = "inbox"; toast(shared === 1 ? "Guardado en LUMINA" : `${shared} guardados en LUMINA`); setTimeout(() => folderPicker(shared), 300); }
+    const batch = params.get("batch") || "";
+    if (shared) view.tab = "inbox";
+    if (Number(params.get("rejected") || "0")) toast(REJECTED);
     if (location.search || location.hash) history.replaceState(null, "", "/m/index.html");
     await loadLocal();
     // Con copia guardada, la biblioteca aparece al instante y luego se actualiza.
     connection = library ? { state: "checking" } : connection;
     if (library || !(await core.getMeta("token"))) await render();
+    if (shared && batch) savePanel(batch);
     connection = window.isSecureContext ? await core.ping() : { state: "away" };
     await render();
-    if (connection.state === "online" && (await core.list("queue")).length) await sendNow();
+    if (connection.state === "online" && (await core.list("queue")).length) await sendNow({ quiet: Boolean(shared) });
     await sync();
   }
 

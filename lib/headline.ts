@@ -11,8 +11,15 @@ export function looksForeign(title: string) {
   return english >= 1 && spanish === 0;
 }
 
+export function isAutomaticFileName(title: string) {
+  const left = title.toLocaleLowerCase("es").replace(/\b(aud|vid|ptt|rec|img|mov|pxl|wa\d*|audio|video|voz|voice|nota|note|recording|grabaci[oó]n|whatsapp|screen|recorder|screenrecorder|celular|del|de|at|am|pm|a|m|p|las)\b/g, " ").replace(/[^\p{L}]+/gu, "");
+  return left.length < 3;
+}
+
 export function prefersAIHeadline(input: { sourceType: string; title: string; url: string; sourceId?: string }) {
   if (input.sourceType === "x" || input.sourceType === "image") return true;
+  // Los archivos del celular suelen llamarse «AUD 20261221 WA0003»: ahí manda el titular de la IA.
+  if (input.url.startsWith("local://clip/") && isAutomaticFileName(input.title)) return true;
   // Videos y PDF conservan su título, salvo que esté en otro idioma.
   if ((input.sourceType === "youtube" || input.sourceType === "pdf" || input.sourceType === "audio") && looksForeign(input.title)) return true;
   if (input.sourceType === "reddit") return /_c_/.test(input.sourceId || "") || looksForeign(input.title);

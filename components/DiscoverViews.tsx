@@ -1,5 +1,6 @@
 "use client";
 
+import { localClip } from "@/lib/clip-format";
 import { SpaceDocumentModal, TimelineModal } from "./SpaceTools";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Headphones,
@@ -102,6 +103,7 @@ function sourceHost(video: AppVideo) {
   if (video.sourceType === "note") return "Nota";
   if (video.sourceType === "palette") return "Paleta";
   if (video.sourceType === "pdf" && video.url.startsWith("local://")) return "PDF";
+  if (localClip(video.url)) return localClip(video.url)!.video ? "Video" : "Audio";
   if (video.url.startsWith("local://")) return "Imagen";
   try { return new URL(video.url).hostname.replace(/^www\./, ""); } catch { return video.channel; }
 }
@@ -486,15 +488,17 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
     // Podcast o audio: carátula, reproductor si es un archivo directo, y el resumen minuto a minuto con la transcripción.
     // En un TikTok (corto) los minutos no aportan: sin marcas de tiempo y el «minuto a minuto» plegado tras un botón.
     const isShort = Boolean(tiktokId(video.url));
+    const clip = localClip(video.url);
     const at = (seconds: number) => isShort ? null : <span className="lv-audio-time">{formatTimestamp(seconds)}</span>;
     return <div className="lv-reading lv-audio">
       {tiktokId(video.url) && <TikTokPlayer id={tiktokId(video.url)!} cover={artwork} url={video.url} extra={consumeToggle} />}
-      {!tiktokId(video.url) && <div className="lv-audio-stage">
+      {clip?.video && <video className="lv-clip-video" controls playsInline preload="metadata" src={clip.url} poster={artwork || undefined} />}
+      {!tiktokId(video.url) && !clip?.video && <div className="lv-audio-stage">
         {artwork ? <img src={artwork} alt="" referrerPolicy="no-referrer" /> : <span className="lv-audio-art"><Headphones size={44} /></span>}
         <div>
           <h2>{video.title}</h2>
           {video.channel && <p>{video.channel}{video.durationSeconds ? ` · ${Math.round(video.durationSeconds / 60)} min` : ""}</p>}
-          {isAudioFileUrl(video.url) ? <audio controls preload="none" src={video.url} /> : <a className="lv-audio-open" href={video.url} target="_blank" rel="noreferrer"><Play size={14} fill="currentColor" /> {isTikTokUrl(video.url) ? "Ver en TikTok" : "Escuchar en el original"}</a>}
+          {clip ? clip.video ? null : <audio controls preload="metadata" src={clip.url} /> : isAudioFileUrl(video.url) ? <audio controls preload="none" src={video.url} /> : <a className="lv-audio-open" href={video.url} target="_blank" rel="noreferrer"><Play size={14} fill="currentColor" /> {isTikTokUrl(video.url) ? "Ver en TikTok" : "Escuchar en el original"}</a>}
         </div>
       </div>}
       <LooseClips highlights={highlights} texts={[...transcript.map((chunk) => chunk.text), video.description]} />
@@ -513,7 +517,7 @@ function SourceBody({ video, transcript, minutesOpen = false, onCoverChanged }: 
           <ul>{section.points.map((point, pointIndex) => <li key={pointIndex}>{typeof point.startSeconds === "number" && at(point.startSeconds)} {point.text}</li>)}</ul>
         </div>)}
         </>}
-        {!video.summary && <p className="lv-empty-copy">{video.status === "ready" ? "Aún no tiene resumen; abajo está la transcripción." : "Escuchando y transcribiendo el audio…"}</p>}
+        {!video.summary && <p className="lv-empty-copy">{video.status === "ready" ? "Aún no tiene resumen; abajo está la transcripción." : video.status === "needs_transcript" || video.status === "failed" ? video.error || "No se pudo transcribir." : "Escuchando y transcribiendo el audio…"}</p>}
         {transcript.length > 0 && <details className="lv-transcript-fold" open={!video.summary}>
           <summary>Transcripción completa<button type="button" className="lv-transcript-download" title="Descargar la transcripción (.txt)" aria-label="Descargar la transcripción" onClick={(event) => { event.preventDefault(); event.stopPropagation(); downloadTranscript(video, transcript); }}><ArrowDown size={13} /></button></summary>
           <div className="lv-transcript">{transcript.map((chunk) => <p key={chunk.id}>{at(chunk.startSeconds)} {chunk.text}</p>)}</div>
@@ -931,7 +935,7 @@ function WhyItMatters({ summary }: { summary: NonNullable<AppVideo["summary"]> }
 function consumeLabels(video: AppVideo) {
   if (movieOf(video)) return { pending: movieOf(video)!.kind === "series" ? "Ya la vi" : "Ya la vi", done: "Vista", Icon: Eye };
   if (video.sourceType === "youtube") return { pending: "Ya vi este video", done: "Video visto", Icon: Eye };
-  if (video.sourceType === "audio" && isTikTokUrl(video.url)) return { pending: "Ya lo vi", done: "Visto", Icon: Eye };
+  if (video.sourceType === "audio" && (isTikTokUrl(video.url) || localClip(video.url)?.video)) return { pending: "Ya lo vi", done: "Visto", Icon: Eye };
   if (video.sourceType === "audio") return { pending: "Ya lo escuché", done: "Escuchado", Icon: Headphones };
   if (video.sourceType === "image") return { pending: "Ya vi esta imagen", done: "Imagen vista", Icon: Eye };
   return { pending: "Ya leí esto", done: "Leído", Icon: BookOpenCheck };

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { localClip } from "./clip-format";
 import { getDb } from "./db";
 import { assertPublicUrl } from "./web-article";
 
@@ -21,9 +22,11 @@ export function sniffImage(bytes: Uint8Array): ImageKind | null {
   return null;
 }
 
+const CLIP_MIMES: Record<string, string> = { mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", m4a: "audio/mp4", mp3: "audio/mpeg", wav: "audio/wav", aac: "audio/aac", flac: "audio/flac", ogg: "audio/ogg" };
+
 export function mimeForMediaName(name: string) {
   const ext = name.split(".").pop();
-  return ext === "jpg" ? "image/jpeg" : ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : ext === "webp" ? "image/webp" : ext === "pdf" ? "application/pdf" : ext === "mp4" ? "video/mp4" : null;
+  return ext === "jpg" ? "image/jpeg" : ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : ext === "webp" ? "image/webp" : ext === "pdf" ? "application/pdf" : (CLIP_MIMES[ext ?? ""] ?? null);
 }
 
 export function mediaFilePath(name: string) {
@@ -46,14 +49,16 @@ export function saveMedia(id: string, bytes: Uint8Array, kind: ImageKind) {
 export function mediaPathFromUrl(url: string) {
   if (!url.startsWith(MEDIA_PREFIX)) return null;
   const name = url.slice(MEDIA_PREFIX.length);
-  return /^[a-zA-Z0-9_]+\.(jpg|png|gif|webp|pdf|mp4)$/.test(name) ? path.join(mediaDirectory(), name) : null;
+  return /^[a-zA-Z0-9_]+\.(jpg|png|gif|webp|pdf|mp4|mov|webm|m4a|mp3|wav|aac|flac|ogg)$/.test(name) ? path.join(mediaDirectory(), name) : null;
 }
 
 export function deleteMediaForVideo(videoId: string) {
-  const row = getDb().prepare("SELECT thumbnail_url AS url FROM videos WHERE id = ?").get(videoId) as { url: string } | undefined;
+  const row = getDb().prepare("SELECT thumbnail_url AS url, url AS source FROM videos WHERE id = ?").get(videoId) as { url: string; source: string } | undefined;
   const file = row ? mediaPathFromUrl(row.url) : null;
   if (file) fs.rmSync(file, { force: true });
   fs.rmSync(mediaFilePath(`${videoId}.pdf`), { force: true });
+  const clip = row ? localClip(row.source) : null;
+  if (clip) fs.rmSync(mediaFilePath(clip.name), { force: true });
 }
 
 export async function fetchPublicBytes(input: string, maxBytes: number, accept: string) {

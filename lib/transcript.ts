@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { localClip } from "./clip-format";
 import { parseVtt } from "./utils";
 import type { TranscriptCue } from "./types";
 
@@ -167,8 +168,30 @@ function audioSplitterPath() {
   return existsSync(bundled) ? bundled : "";
 }
 
+// Un audio o video propio: ya está en el Mac, solo hay que partirlo.
+async function splitLocalClip(name: string, directory: string) {
+  const { mediaFilePath } = await import("./media");
+  const original = mediaFilePath(name);
+  if (!existsSync(original)) throw new Error("El archivo ya no está en este Mac.");
+  const splitter = audioSplitterPath();
+  if (splitter) {
+    try {
+      const { stdout } = await execFileAsync(splitter, [original, directory, String(AUDIO_SEGMENT_SECONDS)], { maxBuffer: 1024 * 1024, timeout: 10 * 60_000 });
+      const files = stdout.split("\n").map((line) => line.trim()).filter((file) => file && existsSync(file) && statSync(file).size > 1_000);
+      if (files.length) return files;
+    } catch { /* macOS no abre este formato (p. ej. las notas de voz de WhatsApp) o el video no tiene sonido */ }
+  }
+  if (/\.(ogg|webm|mp3|m4a|wav|aac|flac)$/.test(name) && statSync(original).size <= 14 * 1024 * 1024) return [original];
+  throw new Error("No se pudo leer el sonido de este archivo.");
+}
+
 export async function downloadAudioSegments(url: string) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "lumina-audio-"));
+  const clip = localClip(url);
+  if (clip) {
+    try { return { directory, files: await splitLocalClip(clip.name, directory) }; }
+    catch (error) { await fs.rm(directory, { recursive: true, force: true }); throw error; }
+  }
   // Se pide el audio en m4a si existe (así no hace falta ffmpeg); los podcasts suelen ser mp3 y se aceptan tal cual.
   await execFileAsync(ytDlpPath(), [
     "--no-playlist",

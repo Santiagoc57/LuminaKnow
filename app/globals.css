@@ -3477,3 +3477,10 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-insight .lv-tag-add { width: 22px; min-width: 22px; height: 22px; min-height: 22px; align-self: center; margin-left: 2px; background: #d6d2cb; color: #fff; box-shadow: none; }
 .lv-insight .lv-tag-add svg { width: 12px; height: 12px; }
 .lv-insight .lv-tag-add:hover, .lv-insight .lv-tag-add[aria-expanded="true"] { background: var(--accent, #e75e3a); }
+
+/* Videos propios (del celular) y lista de celulares vinculados. */
+.lv-clip-video { display: block; width: 100%; max-height: 72vh; border-radius: 12px; background: #000; }
+.mobile-devices { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.mobile-devices li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mobile-devices span { display: grid; gap: 2px; min-width: 0; }
+.mobile-devices small { color: #8d887f; }

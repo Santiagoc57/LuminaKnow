@@ -688,7 +688,8 @@ function ShortcutsHelp({ onClose }: { onClose: () => void }) {
 type MaintenanceItem = { id: string; title: string; url: string; createdAt?: string; status?: string; snapshotAt?: string | null };
 
 // Duplicados y enlaces rotos: se revisan a pedido y se archivan con un clic (se pueden restaurar).
-type MobileStatus = { connected: boolean; appUrl: string; certUrl: string; https: { running: boolean; error: string; port: number; addresses: string[] } };
+type MobileDevice = { id: string; name: string; createdAt: string; lastSeenAt: string };
+type MobileStatus = { connected: boolean; devices: MobileDevice[]; appUrl: string; certUrl: string; https: { running: boolean; error: string; port: number; addresses: string[] } };
 
 // Celular Android: app instalable que aparece en «Compartir» y envía a esta Mac por la Wi-Fi de casa.
 // LUMINA como app: el icono en Aplicaciones y, si quieres, que arranque sola al iniciar sesión.
@@ -825,7 +826,7 @@ function TelegramSection() {
 
 function MobileSection() {
   const [status, setStatus] = useState<MobileStatus | null>(null);
-  const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null);
+  const [code, setCode] = useState<{ code: string; expiresAt: string; devices: number } | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { void jsonRequest<MobileStatus>("/api/settings/mobile").then(setStatus).catch((cause) => setError(cause instanceof Error ? cause.message : "No se pudo leer el estado.")); }, []);
@@ -833,16 +834,25 @@ function MobileSection() {
     if (!code) return;
     const timer = window.setInterval(() => {
       setNow(Date.now());
-      void jsonRequest<MobileStatus>("/api/settings/mobile").then((next) => { setStatus(next); if (next.connected && !status?.connected) setCode(null); }).catch(() => {});
+      void jsonRequest<MobileStatus>("/api/settings/mobile").then((next) => { setStatus(next); if (next.devices.length > code.devices) setCode(null); }).catch(() => {});
     }, 3000);
     return () => window.clearInterval(timer);
-  }, [code, status?.connected]);
+  }, [code]);
   const left = code ? Math.max(0, Math.round((new Date(code.expiresAt).getTime() - now) / 1000)) : 0;
-  const generate = async () => { setError(""); try { const result = await jsonRequest<MobileStatus & { code: string; expiresAt: string }>("/api/settings/mobile", { method: "POST" }); setStatus(result); setCode({ code: result.code, expiresAt: result.expiresAt }); setNow(Date.now()); } catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo generar el código."); } };
-  const revoke = async () => { if (!window.confirm("¿Desvincular el celular? Dejará de poder enviar a LUMINA hasta que lo vincules de nuevo.")) return; setStatus(await jsonRequest<MobileStatus>("/api/settings/mobile", { method: "DELETE" })); setCode(null); };
+  const generate = async () => { setError(""); try { const result = await jsonRequest<MobileStatus & { code: string; expiresAt: string }>("/api/settings/mobile", { method: "POST" }); setStatus(result); setCode({ code: result.code, expiresAt: result.expiresAt, devices: result.devices.length }); setNow(Date.now()); } catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo generar el código."); } };
+  const revoke = async (device: MobileDevice) => {
+    if (!window.confirm(`¿Desvincular «${device.name}»? Dejará de poder enviar a LUMINA hasta que lo vincules de nuevo. Los demás celulares siguen igual.`)) return;
+    setError("");
+    try { setStatus(await jsonRequest<MobileStatus>(`/api/settings/mobile?id=${encodeURIComponent(device.id)}`, { method: "DELETE" })); setCode(null); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo desvincular."); }
+  };
   return <div className="settings-section mobile-settings">
     <h3>Celular</h3>
-    <div className="extension-connection-status"><span className={status?.connected ? "connected" : ""}><Smartphone size={16} />{status?.connected ? "Celular vinculado" : "Sin celular vinculado"}</span><small>Comparte fotos, capturas y enlaces desde Android. Se envían a esta Mac cuando estás en la Wi-Fi de casa.</small></div>
+    <div className="extension-connection-status"><span className={status?.connected ? "connected" : ""}><Smartphone size={16} />{status?.connected ? status.devices.length === 1 ? "1 celular vinculado" : `${status.devices.length} celulares vinculados` : "Sin celular vinculado"}</span><small>Comparte fotos, enlaces, PDF, audios y videos desde Android. Se envían a esta Mac cuando estás en la Wi-Fi de casa.</small></div>
+    {status?.devices.length ? <ul className="mobile-devices">{status.devices.map((device) => <li key={device.id || "primero"}>
+      <span><b>{device.name}</b><small>{device.createdAt ? `Vinculado el ${new Date(device.createdAt).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" })} · visto el ${new Date(device.lastSeenAt).toLocaleDateString("es", { day: "numeric", month: "short" })}` : "Vinculado antes"}</small></span>
+      <button className="secondary-button danger-outline" onClick={() => void revoke(device)}>Desvincular</button>
+    </li>)}</ul> : null}
     {status && !status.https.running && <p className="settings-message">{status.https.error || "La conexión segura para el celular no está activa. Reinicia LUMINA."}</p>}
     {status?.appUrl && <details className="settings-fold" open={!status.connected}><summary>{status.connected ? "Cómo instalarla en otro celular" : "Cómo instalarla"}</summary><ol className="mobile-steps">
       <li><b>Instala el certificado de casa</b> (una sola vez). En el celular, con la Wi-Fi de casa, abre en Chrome:<code>{status.certUrl}</code>Luego ve a Ajustes → Seguridad → Más ajustes de seguridad → Instalar desde el almacenamiento → <i>Certificado de CA</i>, y elige <i>lumina-casa.crt</i>.</li>
@@ -851,7 +861,7 @@ function MobileSection() {
     </ol></details>}
     {code && left > 0 && <div className="mobile-code"><strong>{code.code.slice(0, 3)} {code.code.slice(3)}</strong><small>Vale {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} min · escríbelo en la app del celular</small></div>}
     {error && <p className="settings-message">{error}</p>}
-    <div className="settings-actions"><button className="secondary-button" onClick={() => void generate()}><Smartphone size={16} />{status?.connected ? "Vincular otro celular" : "Generar código"}</button>{status?.connected && <button className="secondary-button danger-outline" onClick={() => void revoke()}>Desvincular</button>}</div>
+    <div className="settings-actions"><button className="secondary-button" onClick={() => void generate()}><Smartphone size={16} />{status?.connected ? "Vincular otro celular" : "Generar código"}</button></div>
   </div>;
 }
 

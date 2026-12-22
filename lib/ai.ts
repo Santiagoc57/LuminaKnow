@@ -466,7 +466,7 @@ export async function transcribeFiles(files: string[], segmentSeconds = 300) {
         model: GEMINI_TEXT_MODEL,
         contents: [
           { text: "Transcribe fielmente todo el habla de este audio en su idioma original. Devuelve únicamente la transcripción, sin comentarios ni formato adicional." },
-          { inlineData: { mimeType: files[index].endsWith(".m4a") ? "audio/mp4" : "audio/mp3", data: fs.readFileSync(files[index], { encoding: "base64" }) } },
+          { inlineData: { mimeType: ({ m4a: "audio/mp4", ogg: "audio/ogg", webm: "audio/webm", wav: "audio/wav", aac: "audio/aac", flac: "audio/flac" } as Record<string, string>)[files[index].split(".").pop() ?? ""] ?? "audio/mp3", data: fs.readFileSync(files[index], { encoding: "base64" }) } },
         ],
       });
       text = response.text?.trim() || "";
