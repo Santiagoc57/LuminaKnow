@@ -15,7 +15,7 @@ Empieza por la de viaje [S1].
 @@GUARDADOS
 - [S1] Inspiración | Pase de abordar animado
 - [S4] Repetida | Es el mismo guardado
-- **[S3]** Animación | Motion Primitives
+- **[S3]** «Bibliotecas»: animación | Motion Primitives
 - [S9] Inventada | No existe
 **@@RELACIONADOS**
 - [S6] Referencia | Un documento

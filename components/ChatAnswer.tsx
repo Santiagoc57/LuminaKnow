@@ -79,8 +79,7 @@ function SourceRow({ pick, number, video, onOpen }: { pick: ResolvedPick; number
   return <li className="answer-source">
     <button type="button" className="answer-source-open" onClick={() => onOpen(source)}>
       <span className="answer-source-art" style={video?.thumbnailUrl ? { backgroundImage: `url("${video.thumbnailUrl}")` } : undefined}>{!video?.thumbnailUrl && kindName(source)}</span>
-      <span className="answer-source-text"><strong><b className="cite-num">{number}</b>{source.title}</strong><small>{pick.reason || kindName(source)}</small></span>
-      {pick.label && <em>{pick.label}</em>}
+      <span className="answer-source-text"><span className="answer-source-label"><b className="cite-num">{number}</b>{pick.label || kindName(source)}</span><strong>{source.title}</strong>{pick.reason && <small>{pick.reason}</small>}</span>
     </button>
     {(source.url || times.length > 0) && <span className="answer-source-links">
       {times.map((time) => <a key={time.href} href={time.href} target="_blank" rel="noreferrer" title="Ver ese momento en YouTube">{time.label}</a>)}

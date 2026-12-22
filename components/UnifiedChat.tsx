@@ -167,10 +167,14 @@ export function UnifiedChatWorkspace({ conversationId, videos, collections, tags
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // La última pregunta queda arriba y su respuesta se lee desde el principio (ir al final escondía la conclusión).
+  const placed = useRef(false);
   useEffect(() => {
     const box = scrollRef.current;
     const asked = box ? [...box.querySelectorAll<HTMLElement>(".unified-message.user")].at(-1) : null;
-    if (box && asked) box.scrollTo({ top: box.scrollTop + asked.getBoundingClientRect().top - box.getBoundingClientRect().top - 18, behavior: "smooth" });
+    if (!box || !asked) return;
+    // Al abrir el chat va directo; la animación queda para las preguntas nuevas.
+    box.scrollTo({ top: box.scrollTop + asked.getBoundingClientRect().top - box.getBoundingClientRect().top - 18, behavior: placed.current ? "smooth" : "auto" });
+    placed.current = true;
   }, [detail?.messages, generatingTurn]);
   const openSource = (id: string) => { if (onOpenSource) onOpenSource(id); else window.location.assign(`/?video=${encodeURIComponent(id)}`); };
 

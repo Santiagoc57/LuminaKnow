@@ -16,7 +16,8 @@ El tema de la conversación en una frase corta, bien escrita y sin citas (máxim
 @@RESPUESTA
 Primero la conclusión, en 1 a 3 frases directas. Añade más detalle solo si la pregunta lo pide: listas con «- », pasos numerados, títulos «### » o una tabla Markdown cuando pidan comparar. No repitas aquí la lista de guardados.
 @@GUARDADOS
-Solo si varios guardados distintos ayudan a responder. Entre 2 y 5, del más útil al menos útil, uno por línea y sin repetir el mismo título: - [S1] Función en una o dos palabras | Por qué sirve para esto, en una frase corta
+Solo si varios guardados distintos ayudan a responder. Entre 2 y 5, del más útil al menos útil, uno por línea y sin repetir el mismo título: - [S1] Función | Por qué sirve para esto, en una frase corta (máximo 110 caracteres)
+La función son una o dos palabras, sin el título del guardado (por ejemplo: Inspiración, Componentes, Diseño a código). El título ya se muestra aparte: no lo escribas.
 @@RELACIONADOS
 Opcional, hasta 4 con el mismo formato: guardados cercanos al tema que no responden del todo.
 @@FALTA
@@ -77,10 +78,16 @@ export function resolvePicks(parsed: ParsedAnswer, sources: AnswerSource[]) {
     const source = sources.find((item) => pick.refs.some((ref) => item.refs.includes(ref)));
     if (!source || used.has(source)) return [];
     used.add(source);
-    return [{ source, label: pick.label, reason: pick.reason }];
+    return [{ source, label: shortLabel(pick.label, source.title), reason: pick.reason }];
   });
   const picks = resolve(parsed.picks);
   return { picks, related: resolve(parsed.related) };
+}
+
+// La IA a veces repite el título en la etiqueta («Título»: inspiración): queda solo la función, y si aun así es larga, nada.
+function shortLabel(label: string, title: string) {
+  const text = label.replace(title, "").replace(/^[«"“][^»"”]*[»"”]/, "").replace(/^[\s:—–\-|]+|[\s:.]+$/g, "");
+  return text.length > 34 ? "" : text.charAt(0).toLocaleUpperCase("es") + text.slice(1);
 }
 
 const pickLine = (pick: ResolvedPick) => `- **${pick.source.title}**${pick.reason ? `: ${pick.reason}` : ""}`;

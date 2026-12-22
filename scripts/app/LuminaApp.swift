@@ -20,6 +20,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     buildMenu()
+    // En teclados donde + comparte tecla con =, ⌘ = también amplía sin pulsar Mayúsculas.
+    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+      guard event.modifierFlags.intersection([.command, .control, .option]) == .command, event.charactersIgnoringModifiers == "=" else { return event }
+      self.zoomIn()
+      return nil
+    }
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .default()
     config.preferences.setValue(true, forKey: "developerExtrasEnabled")
@@ -28,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     web.uiDelegate = self
     web.allowsBackForwardNavigationGestures = true
     web.isHidden = true
+    web.pageZoom = savedZoom()
 
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
     window.title = "LUMINA"
@@ -111,6 +118,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   @objc func reloadPage() { web.reload() }
   @objc func goBack() { web.goBack() }
   @objc func goHome() { load(serverURL()) }
+
+  // ---- Tamaño (⌘ +, ⌘ −, ⌘ 0): se recuerda entre aperturas ----
+  let zoomSteps: [CGFloat] = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2]
+  func savedZoom() -> CGFloat {
+    let value = CGFloat(defaults.double(forKey: "pageZoom"))
+    return value >= zoomSteps.first! && value <= zoomSteps.last! ? value : 1
+  }
+  func setZoom(_ value: CGFloat) { web.pageZoom = value; defaults.set(Double(value), forKey: "pageZoom") }
+  @objc func zoomIn() { setZoom(zoomSteps.first { $0 > web.pageZoom + 0.01 } ?? zoomSteps.last!) }
+  @objc func zoomOut() { setZoom(zoomSteps.last { $0 < web.pageZoom - 0.01 } ?? zoomSteps.first!) }
+  @objc func zoomReset() { setZoom(1) }
 
   // ---- Navegación ----
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { web.isHidden = false; status.isHidden = true }
@@ -215,9 +233,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     let viewItem = NSMenuItem(); main.addItem(viewItem)
     let view = NSMenu(title: "Ver")
-    view.addItem(withTitle: "Inicio", action: #selector(goHome), keyEquivalent: "0")
+    view.addItem(withTitle: "Inicio", action: #selector(goHome), keyEquivalent: "h").keyEquivalentModifierMask = [.command, .shift]
     view.addItem(withTitle: "Atrás", action: #selector(goBack), keyEquivalent: "[")
     view.addItem(withTitle: "Recargar", action: #selector(reloadPage), keyEquivalent: "r")
+    view.addItem(.separator())
+    view.addItem(withTitle: "Ampliar", action: #selector(zoomIn), keyEquivalent: "+")
+    view.addItem(withTitle: "Reducir", action: #selector(zoomOut), keyEquivalent: "-")
+    view.addItem(withTitle: "Tamaño original", action: #selector(zoomReset), keyEquivalent: "0")
     view.addItem(.separator())
     view.addItem(withTitle: "Pantalla completa", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f").keyEquivalentModifierMask = [.command, .control]
     viewItem.submenu = view
