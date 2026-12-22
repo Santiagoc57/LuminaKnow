@@ -299,7 +299,6 @@ html[data-theme="dark"] .unified-chat-empty button { background: hsl(0 0% 20%); 
 html[data-theme="dark"] .unified-message > span { background: hsl(40 3% 13%); color: hsl(37 7% 56%); }
 html[data-theme="dark"] .unified-message.user > div { background: hsl(0 0% 20%); }
 html[data-theme="dark"] .unified-message p { color: hsl(38 2% 82%); }
-html[data-theme="dark"] .unified-citations a { border: 1px solid hsl(17 9% 23%); background: hsl(18 18% 19%); }
 html[data-theme="dark"] .chat-retry { background: hsl(18 18% 19%); }
 html[data-theme="dark"] .unified-composer { background: hsl(0 0% 20%); }
 html[data-theme="dark"] .unified-chat-workspace.is-draft .unified-chat-card { background: hsl(60 2% 17%); }
@@ -1070,6 +1069,22 @@ html[data-theme="dark"] .lv-detail:has(.lv-tweet-stage) .lv-insight .lv-tldr { b
 html[data-theme="dark"] .library-scope-top .scope-style-toggle:hover { color: hsl(39 6% 64%) !important; }
 html[data-theme="dark"] .lv-clip-video { background: hsl(0 0% 30%); }
 html[data-theme="dark"] .mobile-devices small { color: hsl(39 6% 71%); }
+html[data-theme="dark"] .chat-answer h5 { color: hsl(36 6% 64%); }
+html[data-theme="dark"] .answer-text li { color: hsl(38 2% 82%); }
+html[data-theme="dark"] .answer-text code { background: hsl(42 4% 15%); }
+html[data-theme="dark"] .answer-table { background: hsl(0 0% 20%); }
+html[data-theme="dark"] .answer-table th, html[data-theme="dark"] .answer-table td { color: hsl(38 2% 82%); }
+html[data-theme="dark"] .answer-table th { color: hsl(36 6% 64%); }
+html[data-theme="dark"] .answer-sources { background: hsl(0 0% 20%); }
+html[data-theme="dark"] .answer-source:hover { background: hsl(40 8% 18%); }
+html[data-theme="dark"] .answer-source-art { background: hsl(42 4% 15%) center/cover no-repeat; color: hsl(36 6% 64%); }
+html[data-theme="dark"] .answer-source-text strong { color: hsl(33 3% 85%); }
+html[data-theme="dark"] .answer-source-text small { color: hsl(37 6% 59%); }
+html[data-theme="dark"] .answer-source-links a { color: hsl(36 6% 64%); }
+html[data-theme="dark"] .answer-source-links a:hover { background: hsl(42 4% 15%); }
+html[data-theme="dark"] .answer-missing > b { color: hsl(36 6% 64%); }
+html[data-theme="dark"] .answer-more summary { color: hsl(36 6% 64%); }
+html[data-theme="dark"] .answer-next button { background: hsl(0 0% 20%); color: hsl(38 2% 82%); }
 
 /* «ESC para cerrar» va sobre el fondo oscuro del modal: blanco también en modo oscuro. */
 html[data-theme="dark"] .lv-modal-esc { color: rgba(255,255,255,.82); }

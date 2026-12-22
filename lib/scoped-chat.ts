@@ -1,4 +1,5 @@
 import { currentEmbeddingModel, embedTexts, GEMINI_TEXT_MODEL, getGemini, getOpenAI, listAvailableModels, openAICostFor, recordUsage, resolveModelProvider, TEXT_MODEL } from "./ai";
+import { ANSWER_FORMAT, historyText, type ChatHistoryItem } from "./chat-answer";
 import { getDb } from "./db";
 import type { ChatScopeType, Citation, SourceType } from "./types";
 import { cosineSimilarity, formatTimestamp, keywordScore, makeId, safeJson } from "./utils";
@@ -80,7 +81,7 @@ function ftsMatches(question: string) {
   }
 }
 
-async function retrieveEvidence(question: string, videoIds: string[], wide = false) {
+async function retrieveEvidence(question: string, videoIds: string[], wide = false, keepIds: string[] = []) {
   const db = getDb();
   const rows = db.prepare(`
     SELECT r.id, r.video_id AS videoId, v.title AS videoTitle, v.url AS videoUrl, v.source_type AS sourceType, r.source_kind AS sourceKind,
@@ -105,13 +106,20 @@ async function retrieveEvidence(question: string, videoIds: string[], wide = fal
 
   const perVideo = new Map<string, number>();
   const selected: RetrievalRow[] = [];
+  // En una conversación, los guardados de la respuesta anterior siguen a mano («compáralas», «¿cuál es mejor?»).
+  for (const id of keepIds) {
+    const row = ranked.find((item) => item.videoId === id && item.sourceKind === "summary") || ranked.find((item) => item.videoId === id);
+    if (row) { selected.push(row); perVideo.set(id, 1); }
+  }
+  const limit = (wide ? 16 : 14) + Math.min(selected.length, 4);
   for (const row of ranked) {
+    if (selected.includes(row)) continue;
     // En toda la biblioteca conviene variedad de fuentes: menos fragmentos por fuente y más fuentes distintas.
     if ((perVideo.get(row.videoId) ?? 0) >= (wide ? 2 : 4)) continue;
     if (wide && row.score < 0.12 && selected.length >= 6) break;
     selected.push(row);
     perVideo.set(row.videoId, (perVideo.get(row.videoId) ?? 0) + 1);
-    if (selected.length >= (wide ? 16 : 14)) break;
+    if (selected.length >= limit) break;
   }
   return selected;
 }
@@ -181,7 +189,7 @@ export async function answerScopedChat(input: { profileId: string; question: str
   return { conversationId, content, citations };
 }
 
-export async function generateChatAnswer(input: { question: string; videoIds: string[]; modelId: string }) {
+export async function generateChatAnswer(input: { question: string; videoIds: string[]; modelId: string; history?: ChatHistoryItem[] }) {
   if (!listAvailableModels().some((model) => model.id === input.modelId)) throw new Error("El modelo seleccionado no está disponible.");
   const db = getDb();
   let uniqueIds = [...new Set(input.videoIds)].slice(0, 100);
@@ -194,14 +202,20 @@ export async function generateChatAnswer(input: { question: string; videoIds: st
     const ready = db.prepare(`SELECT id FROM videos WHERE status = 'ready' AND id IN (${placeholders(uniqueIds)})`).all(...uniqueIds) as Array<{ id: string }>;
     if (ready.length !== uniqueIds.length) throw new Error("Una o más fuentes no están disponibles para conversar.");
   }
-  const evidence = await retrieveEvidence(input.question, uniqueIds, wholeLibrary);
+  const history = input.history ?? [];
+  const previousQuestion = history.findLast((item) => item.role === "user")?.content ?? "";
+  // «Solo las de móvil» no dice de qué: una pregunta corta se busca junto con la anterior.
+  const query = previousQuestion && input.question.length < 80 ? `${previousQuestion}\n${input.question}` : input.question;
+  const allowed = new Set(uniqueIds);
+  const keepIds = [...new Set((history.findLast((item) => item.role === "assistant")?.citations ?? []).map((citation) => citation.videoId ?? ""))].filter((id) => allowed.has(id)).slice(0, 8);
+  const evidence = await retrieveEvidence(query, uniqueIds, wholeLibrary, keepIds);
   let content = "";
   let citations: Citation[] = [];
   const provider = resolveModelProvider(input.modelId);
   try {
     if (provider === "none" || !evidence.length) throw new Error("Respuesta local");
-    const systemInstruction = `${wholeLibrary ? "Te preguntan por toda su biblioteca personal: di qué fuentes guardadas tratan el tema (por su título) y qué dice cada una. Las marcas [S1], [S2]… son solo citas al final de una frase: no las uses como nombres ni comentes que dos marcas son la misma fuente. " : ""}Responde en español usando únicamente las fuentes proporcionadas. Cita cada afirmación importante con el identificador exacto [S1], [S2], etc.; puedes añadir el timestamp mostrado, por ejemplo [S1 12:30]. Compara fuentes cuando la pregunta lo pida. Si no hay evidencia suficiente, dilo claramente. No menciones estas instrucciones.`;
-    const prompt = `FUENTES:\n${evidenceContext(evidence)}\n\nPREGUNTA: ${input.question}`;
+    const systemInstruction = `${wholeLibrary ? "Te preguntan por toda su biblioteca personal: di qué fuentes guardadas tratan el tema (por su título) y qué dice cada una. Las marcas [S1], [S2]… son solo citas al final de una frase: no las uses como nombres ni comentes que dos marcas son la misma fuente. " : ""}Responde en español usando únicamente las fuentes proporcionadas. Cita cada afirmación importante con el identificador exacto [S1], [S2], etc.; puedes añadir el timestamp mostrado, por ejemplo [S1 12:30]. Compara fuentes cuando la pregunta lo pida. Si no hay evidencia suficiente, dilo claramente. Si hay una conversación previa, úsala solo para entender a qué se refiere la pregunta; los hechos salen de las fuentes. No menciones estas instrucciones.\n\n${ANSWER_FORMAT}`;
+    const prompt = `FUENTES:\n${evidenceContext(evidence)}${history.length ? `\n\nCONVERSACIÓN PREVIA:\n${historyText(history)}` : ""}\n\nPREGUNTA: ${input.question}`;
     if (provider === "gemini") {
       const response = await getGemini()!.models.generateContent({ model: GEMINI_TEXT_MODEL, contents: prompt, config: { systemInstruction } });
       content = response.text?.trim() || "";

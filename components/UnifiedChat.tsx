@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, KeyboardEvent } from "react";
-import { ArrowUpRight, AtSign, Bookmark, Check, ChevronDown, CircleAlert, ExternalLink, Folder, Hash, Library, LoaderCircle, MessageCircle, Play, RotateCcw, Sparkles, X } from "lucide-react";
-import type { AppVideo, AvailableModel, ChatSourceSelection, Citation, ConversationMessage, ConversationTurn } from "@/lib/types";
-import { formatTimestamp } from "@/lib/utils";
+import { ArrowUpRight, AtSign, Bookmark, Check, ChevronDown, CircleAlert, Folder, Hash, Library, LoaderCircle, MessageCircle, Play, RotateCcw, Sparkles, X } from "lucide-react";
+import type { AppVideo, AvailableModel, ChatSourceSelection, ConversationMessage, ConversationTurn } from "@/lib/types";
+import { ChatAnswer } from "./ChatAnswer";
 
 type Taxonomy = { id: string; name: string; color: string; parentId?: string | null; sortOrder?: number };
 type ConversationDetail = {
@@ -23,13 +23,6 @@ async function readJson<T>(url: string, options?: RequestInit): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error((body as { error?: string }).error || "No se pudo completar la operación.");
   return body as T;
-}
-
-function citationHref(citation: Citation) {
-  if (citation.sourceItemUrl) return citation.sourceItemUrl;
-  if (!citation.videoUrl) return "#";
-  if (citation.sourceType !== "youtube") return citation.sourceItemUrl || citation.videoUrl;
-  return `${citation.videoUrl}${citation.videoUrl.includes("?") ? "&" : "?"}t=${Math.floor(citation.startSeconds)}s`;
 }
 
 function effectiveVideoIds(selection: ChatSourceSelection, videos: AppVideo[], collections: Taxonomy[]) {
@@ -97,7 +90,7 @@ function SourcePicker({ selection, onChange, videos, collections, tags, disabled
   </div>;
 }
 
-export function UnifiedChatWorkspace({ conversationId, videos, collections, tags, models, initialSelection, initialTitle = "", onOpenConversation, onConversationChanged, compact = false, starter = false }: {
+export function UnifiedChatWorkspace({ conversationId, videos, collections, tags, models, initialSelection, initialTitle = "", onOpenConversation, onConversationChanged, onOpenSource, compact = false, starter = false }: {
   conversationId?: string | null;
   videos: AppVideo[];
   collections: Taxonomy[];
@@ -107,6 +100,7 @@ export function UnifiedChatWorkspace({ conversationId, videos, collections, tags
   initialTitle?: string;
   onOpenConversation: (id: string) => void;
   onConversationChanged: () => void;
+  onOpenSource?: (id: string) => void;
   compact?: boolean;
   starter?: boolean;
 }) {
@@ -172,7 +166,13 @@ export function UnifiedChatWorkspace({ conversationId, videos, collections, tags
     return () => window.clearTimeout(timer);
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [detail?.messages, generatingTurn]);
+  // La última pregunta queda arriba y su respuesta se lee desde el principio (ir al final escondía la conclusión).
+  useEffect(() => {
+    const box = scrollRef.current;
+    const asked = box ? [...box.querySelectorAll<HTMLElement>(".unified-message.user")].at(-1) : null;
+    if (box && asked) box.scrollTo({ top: box.scrollTop + asked.getBoundingClientRect().top - box.getBoundingClientRect().top - 18, behavior: "smooth" });
+  }, [detail?.messages, generatingTurn]);
+  const openSource = (id: string) => { if (onOpenSource) onOpenSource(id); else window.location.assign(`/?video=${encodeURIComponent(id)}`); };
 
   async function saveSelection(next: ChatSourceSelection) {
     setSelection(next);
@@ -282,11 +282,11 @@ export function UnifiedChatWorkspace({ conversationId, videos, collections, tags
         {error && <p className="unified-chat-error"><CircleAlert size={15} />{error}</p>}
       </div> : <>
         <div className="unified-chat-toolbar"><SourcePicker selection={selection} onChange={(next) => void saveSelection(next)} videos={videos} collections={collections} tags={tags} /><select aria-label="Modelo" value={modelId} onChange={(event) => setModelId(event.target.value as AvailableModel["id"])}>{models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select></div>
-        <div className="unified-active-sources">{videos.filter((video) => activeIds.includes(video.id)).slice(0, 6).map((video) => <span key={video.id}><i className={video.sourceType !== "youtube" ? "x-source-mini" : ""} style={video.thumbnailUrl ? { backgroundImage: `url(${video.thumbnailUrl})` } : undefined}>{video.thumbnailUrl ? null : video.sourceType === "x" ? "𝕏" : video.sourceType === "reddit" ? "r/" : video.sourceType === "web" ? "Aa" : null}</i>{video.title}</span>)}{activeIds.length > 6 && <small>+{activeIds.length - 6}</small>}</div>
+        {activeIds.length > 0 && <div className="unified-active-sources">{videos.filter((video) => activeIds.includes(video.id)).slice(0, 6).map((video) => <span key={video.id}><i className={video.sourceType !== "youtube" ? "x-source-mini" : ""} style={video.thumbnailUrl ? { backgroundImage: `url(${video.thumbnailUrl})` } : undefined}>{video.thumbnailUrl ? null : video.sourceType === "x" ? "𝕏" : video.sourceType === "reddit" ? "r/" : video.sourceType === "web" ? "Aa" : null}</i>{video.title}</span>)}{activeIds.length > 6 && <small>+{activeIds.length - 6}</small>}</div>}
         <div className="unified-chat-messages" ref={scrollRef}>
           {loading && <LoaderCircle className="spin" size={22} />}
           {!loading && !detail?.messages.length && <div className="unified-chat-empty"><span><Sparkles size={25} /></span><h1>{activeIds.length ? "Habla con tus conocimientos" : "Pregunta a toda tu biblioteca"}</h1><p>{activeIds.length ? "Pregunta, compara y encuentra relaciones. Cada respuesta conservará las fuentes exactas utilizadas." : "Busco en todo lo que has guardado y cito cada tarjeta. Si prefieres, elige fuentes con @."}</p>{activeIds.length > 0 && <div><button onClick={() => void ask("Resume las ideas más importantes de estas fuentes")}>Resumir ideas</button><button onClick={() => void ask("¿Qué relaciones existen entre estas fuentes?")}>Encontrar relaciones</button><button onClick={() => void ask("Compara los puntos de vista de estas fuentes")}>Comparar perspectivas</button></div>}{!activeIds.length && <div><button onClick={() => void ask("¿De qué temas he guardado más cosas últimamente?")}>Mis temas recientes</button><button onClick={() => void ask("¿Qué he guardado sobre inteligencia artificial local?")}>IA local</button><button onClick={() => void ask("¿Qué ideas se repiten entre mis fuentes?")}>Ideas que se repiten</button></div>}</div>}
-          {detail?.messages.map((message) => <article key={message.id} className={`unified-message ${message.role}`}><span>{message.role === "assistant" ? <Sparkles size={15} /> : "Tú"}</span><div>{message.role === "assistant" ? <AnswerText content={message.content} citations={message.citations} /> : <p>{message.content}</p>}{message.role === "assistant" && <SaveAnswer message={message} question={detail.messages[detail.messages.indexOf(message) - 1]?.content || ""} />}{message.citations.length > 0 && <div className="unified-citations">{message.citations.map((citation, index) => <a key={`${citation.videoId}-${citation.startSeconds}-${index}`} href={citationHref(citation)} target="_blank" rel="noreferrer"><b className="cite-num">{index + 1}</b>{citation.sourceType !== "youtube" ? <ExternalLink size={11} /> : <Play size={11} fill="currentColor" />}<span>{citation.videoTitle || citation.label}</span><small>{citation.sourceKind === "note" ? "Nota" : citation.sourceKind === "summary" ? "Resumen" : citation.sourceType === "web" ? "Sección" : citation.sourceType !== "youtube" ? "Publicación" : formatTimestamp(citation.startSeconds)}</small></a>)}</div>}</div></article>)}
+          {detail?.messages.map((message, index) => <article key={message.id} className={`unified-message ${message.role}`}><span>{message.role === "assistant" ? <Sparkles size={15} /> : "Tú"}</span><div>{message.role === "assistant" ? <ChatAnswer message={message} questions={detail.messages.slice(0, index).filter((item) => item.role === "user").map((item) => item.content)} videos={videos} last={index === detail.messages.length - 1 && !generatingTurn} onOpenSource={openSource} onAsk={(next) => void ask(next)} /> : <p>{message.content}</p>}</div></article>)}
           {generatingTurn && <article className="unified-message assistant"><span><Sparkles size={15} /></span><div><i className="scope-typing"><b /><b /><b /></i></div></article>}
           {failedTurns.map((turn) => <button key={turn.id} className="chat-retry" onClick={() => conversationId && void generate(conversationId, turn.id)}><RotateCcw size={14} /> Reintentar respuesta</button>)}
         </div>
@@ -295,50 +295,4 @@ export function UnifiedChatWorkspace({ conversationId, videos, collections, tags
       </>}
     </section>
   </main>;
-}
-
-// Respuesta de la IA con formato: párrafos, **negritas** y citas [S n] como números que llevan a su fuente.
-function AnswerText({ content, citations }: { content: string; citations: Citation[] }) {
-  // Respuestas antiguas no guardan el número [S n] de cada cita: se deduce por orden de aparición (así se guardaron).
-  const hasRefs = citations.some((citation) => citation.ref);
-  const order = [...new Set([...content.matchAll(/\[S(\d+)/g)].map((match) => Number(match[1])))];
-  const numberOf = (ref: number) => {
-    const index = hasRefs ? citations.findIndex((citation) => citation.ref === ref) : order.indexOf(ref);
-    return index >= 0 && index < citations.length ? index : null;
-  };
-  const inline = (text: string, key: string) => text.split(/(\*\*[^*]+\*\*|(?:\[S\d+[^\]]*\])+)/g).filter(Boolean).map((part, index) => {
-    if (part.startsWith("**") && part.endsWith("**")) return <strong key={`${key}-${index}`}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith("[S")) {
-      const numbers = [...new Set([...part.matchAll(/\[S(\d+)/g)].map((match) => numberOf(Number(match[1]))).filter((value): value is number => value !== null))];
-      return <span key={`${key}-${index}`} className="cite-group">{numbers.map((number) => <a key={number} className="cite-num" href={citationHref(citations[number])} target="_blank" rel="noreferrer" title={citations[number].videoTitle || citations[number].label}>{number + 1}</a>)}</span>;
-    }
-    return part;
-  });
-  return <div className="answer-text">{content.split(/\n{2,}/).map((block, index) => {
-    const lines = block.split("\n");
-    const heading = lines[0].match(/^#{1,4}\s+(.*)$/);
-    if (heading && lines.length === 1) return <h4 key={index}>{inline(heading[1], `${index}`)}</h4>;
-    if (lines.every((line) => /^\s*\d+[.)]\s+/.test(line))) return <ol key={index} start={Number(lines[0].match(/\d+/)?.[0] || 1)}>{lines.map((line, item) => <li key={item}>{inline(line.replace(/^\s*\d+[.)]\s+/, ""), `${index}-${item}`)}</li>)}</ol>;
-    if (heading) return <div key={index}><h4>{inline(heading[1], `${index}`)}</h4><p>{lines.slice(1).map((line, item) => <span key={item}>{item > 0 && <br />}{inline(line, `${index}-${item}`)}</span>)}</p></div>;
-    if (lines.every((line) => /^\s*[-•*]\s+/.test(line))) return <ul key={index}>{lines.map((line, item) => <li key={item}>{inline(line.replace(/^\s*[-•*]\s+/, ""), `${index}-${item}`)}</li>)}</ul>;
-    return <p key={index}>{lines.map((line, item) => <span key={item}>{item > 0 && <br />}{inline(line, `${index}-${item}`)}</span>)}</p>;
-  })}</div>;
-}
-
-// Guarda una respuesta como nota en tu biblioteca, con sus fuentes al final.
-function SaveAnswer({ message, question }: { message: ConversationMessage; question: string }) {
-  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
-  const save = async () => {
-    setState("busy");
-    const titles = [...new Set(message.citations.map((citation) => citation.videoTitle || citation.label))];
-    const title = titles.length >= 2 ? `Relación: ${titles.slice(0, 3).map((item) => { const clean = item.split(/\s[|:·-]\s|[|:]/)[0].trim(); return clean.length > 36 ? `${clean.slice(0, 36).replace(/\s+\S*$/, "")}…` : clean; }).join(" × ")}` : (question || "Respuesta de LUMINA").slice(0, 90);
-    const body = message.content.replace(/\[S(\d+)[^\]]*\]/g, (_, ref) => { const index = message.citations.findIndex((citation) => citation.ref === Number(ref)); return index >= 0 ? `[${index + 1}]` : ""; });
-    const sources = message.citations.map((citation, index) => `${index + 1}. ${citation.videoTitle || citation.label}${citation.videoUrl ? ` — ${citation.videoUrl}` : ""}`).join("\n");
-    const content = `# ${title}\n\n${question ? `> ${question}\n\n` : ""}${body}${sources ? `\n\n## Fuentes\n${sources}` : ""}`;
-    try { await readJson("/api/notes", { method: "POST", body: JSON.stringify({ content }) }); setState("done"); }
-    catch { setState("error"); }
-  };
-  return <button className={`answer-save ${state}`} disabled={state === "busy" || state === "done"} onClick={() => void save()} title="Guardar esta respuesta como nota en tu biblioteca">
-    {state === "done" ? <><Check size={12} /> Guardada en tu biblioteca</> : state === "busy" ? <><LoaderCircle className="spin" size={12} /> Guardando…</> : state === "error" ? "No se pudo guardar · reintentar" : <><Bookmark size={12} /> Guardar como nota</>}
-  </button>;
 }

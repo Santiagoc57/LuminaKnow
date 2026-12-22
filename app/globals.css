@@ -728,7 +728,7 @@ body { font-size: 15.58px; }
 .unified-chat-workspace.compact.is-draft .recall-new-chat { min-height: 0; padding: 0; }
 .unified-chat-workspace.compact.is-draft .recall-new-chat h1 { display: none; }
 .unified-chat-workspace.compact.is-draft .recall-draft-composer { width: min(820px,100%); }
-.unified-chat-toolbar { position: relative; z-index: 20; min-height: 55px; padding: 9px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--soft-line); background: rgba(251,250,247,.9); }
+.unified-chat-toolbar { position: relative; z-index: 20; min-height: 55px; padding: 9px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--soft-line); background: var(--paper); }
 .unified-chat-toolbar > select { height: 36px; padding: 0 30px 0 11px; border: 1px solid var(--line); border-radius: 9px; background: white; font-size: 12.39px; }
 .unified-source-picker { position: relative; }
 .unified-source-picker .source-selector:disabled { opacity: .55; cursor: not-allowed; }
@@ -768,10 +768,6 @@ body { font-size: 15.58px; }
 .unified-message > div { min-width: 0; }
 .unified-message.user > div { padding: 11px 13px; border: 1px solid var(--soft-line); border-radius: 4px 12px 12px; background: #fff; }
 .unified-message p { margin: 3px 0 0; white-space: pre-wrap; color: #48443d; font-size: 15.58px; line-height: 1.72; }
-.unified-citations { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
-.unified-citations a { max-width: 310px; min-height: 31px; padding: 5px 8px; display: grid; grid-template-columns: 13px minmax(0,1fr) auto; align-items: center; gap: 6px; border: 1px solid #ead1c7; border-radius: 8px; background: #fff8f5; color: var(--accent-dark); font-size: 12.98px; }
-.unified-citations a span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.unified-citations a small { font-size: 10.62px; }
 .chat-retry { margin: -8px 0 22px 45px; padding: 7px 9px; display: flex; align-items: center; gap: 6px; border: 1px solid #e3b9ab; border-radius: 8px; background: #fff8f5; color: #a84834; cursor: pointer; font-size: 12.98px; }
 .unified-chat-error { width: min(900px,calc(100% - 46px)); margin: 0 auto 8px; display: flex; align-items: center; gap: 7px; color: #a84834; font-size: 14.16px; }
 .unified-composer { position: relative; width: min(920px,calc(100% - 32px)); margin: 0 auto 16px; padding: 10px; display: grid; grid-template-columns: minmax(0,1fr) 43px; align-items: end; gap: 9px; border: 1px solid #d1ccc2; border-radius: 15px; background: #fff; box-shadow: 0 12px 35px rgba(45,41,34,.1); }
@@ -3031,8 +3027,8 @@ a.share-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0
 .answer-text strong { font-weight: 650; color: inherit; }
 .cite-group { white-space: nowrap; }
 .cite-num { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin: 0 1px; padding: 0 4px; border-radius: 99px; background: rgba(231,94,58,.12); color: var(--accent); font-size: 10.5px; font-weight: 700; line-height: 1; text-decoration: none; vertical-align: 2px; }
-a.cite-num:hover { background: var(--accent); color: #fff; }
-.unified-citations .cite-num { margin-right: 2px; vertical-align: 0; }
+button.cite-num { border: 0; font-family: inherit; cursor: pointer; }
+button.cite-num:hover { background: var(--accent); color: #fff; }
 .answer-save { margin: 2px 0 10px; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e5e0d8; border-radius: 99px; background: #fff; color: #6d655d; font: 500 11.5px/1 inherit; cursor: pointer; }
 .answer-save:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .answer-save.done { color: #3f7d4f; border-color: #cfe3d4; background: #f2f8f3; }
@@ -3484,3 +3480,50 @@ a.cite-num:hover { background: var(--accent); color: #fff; }
 .mobile-devices li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .mobile-devices span { display: grid; gap: 2px; min-width: 0; }
 .mobile-devices small { color: #8d887f; }
+
+/* Respuesta ordenada del chat: conclusión, guardados que mejor responden, relacionados y acciones */
+.unified-message .answer-text p { white-space: normal; }
+.chat-answer h5 { margin: 20px 0 8px; color: #7d776e; font-size: 13px; font-weight: 500; line-height: 1.3; }
+.answer-text > :last-child { margin-bottom: 0; }
+.answer-text > h4:first-child { margin-top: 4px; }
+.answer-text li { color: #48443d; font-size: 15.58px; line-height: 1.6; }
+.answer-text code { padding: 1px 5px; border-radius: 5px; background: #efece5; font-size: .9em; }
+.answer-table { margin: 0 0 12px; overflow-x: auto; border: 1px solid var(--soft-line); border-radius: 12px; background: #fff; }
+.answer-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.5; }
+.answer-table th, .answer-table td { padding: 9px 12px; text-align: left; vertical-align: top; color: #48443d; }
+.answer-table th { color: #7d776e; font-weight: 600; }
+.answer-table td { border-top: 1px solid var(--soft-line); }
+.answer-sources { margin: 0; padding: 0; list-style: none; border: 1px solid var(--soft-line); border-radius: 14px; background: #fff; overflow: hidden; }
+.answer-source { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
+.answer-source + .answer-source { border-top: 1px solid var(--soft-line); }
+.answer-source:hover { background: #fbf9f5; }
+.answer-source-open { min-width: 0; flex: 1; padding: 10px 4px 10px 10px; display: grid; grid-template-columns: 76px minmax(0,1fr) auto; align-items: center; gap: 13px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.answer-source-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 12px; }
+.answer-source-art { height: 52px; padding: 0 4px; display: grid; place-items: center; border-radius: 8px; background: #efece5 center/cover no-repeat; color: #7d776e; font-size: 11px; text-align: center; }
+.answer-source-text { min-width: 0; display: grid; gap: 2px; }
+.answer-source-text strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: #2f2b26; font-size: 14.5px; font-weight: 600; line-height: 1.4; }
+.answer-source-text strong .cite-num { margin: 0 7px 0 0; }
+.answer-source-text small { color: #6f6a62; font-size: 13px; line-height: 1.45; }
+.answer-source-open em { padding: 4px 9px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-dark); font-size: 11.5px; font-style: normal; white-space: nowrap; }
+.answer-source-links { display: flex; align-items: center; gap: 4px; }
+.answer-source-links a { min-width: 28px; height: 28px; padding: 0 6px; display: grid; place-items: center; border-radius: 8px; color: #7d776e; font-size: 12px; text-decoration: none; }
+.answer-source-links a:hover { background: #efece5; color: var(--accent-dark); }
+.answer-missing { margin-top: 14px; }
+.answer-missing > b { color: #7d776e; font-size: 13px; font-weight: 500; }
+.unified-message .answer-missing p { font-size: 14px; line-height: 1.55; }
+.answer-more { margin-top: 12px; }
+.answer-more summary { width: fit-content; padding: 4px 0; display: flex; align-items: center; gap: 5px; color: #7d776e; font-size: 13px; cursor: pointer; list-style: none; }
+.answer-more summary::-webkit-details-marker { display: none; }
+.answer-more summary svg { transition: transform .15s; }
+.answer-more[open] summary svg { transform: rotate(90deg); }
+.answer-more[open] summary { margin-bottom: 6px; }
+.answer-actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 7px; }
+.answer-actions .answer-save { margin: 0; height: 30px; padding: 0 12px; font-size: 12.5px; }
+.answer-next > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.answer-next button { min-height: 34px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: #48443d; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.answer-next button:hover { border-color: var(--accent); color: var(--accent-dark); }
+@media (max-width: 720px) {
+  .answer-source-open { grid-template-columns: 56px minmax(0,1fr); gap: 10px; }
+  .answer-source-art { height: 44px; }
+  .answer-source-open em { display: none; }
+}

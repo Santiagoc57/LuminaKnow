@@ -2,6 +2,7 @@ import { listVideos } from "./data";
 import { spaceQueryMatches } from "./library-query";
 import { listCatalogTags } from "./mobile-library";
 import { getDb } from "./db";
+import { parseAnswer } from "./chat-answer";
 import { generateChatAnswer } from "./scoped-chat";
 import type { AvailableModel, ChatScopeType, ChatSourceSelection, Citation, ConversationMessage, ConversationSummary, ConversationTurn } from "./types";
 import { makeId, safeJson } from "./utils";
@@ -181,7 +182,7 @@ export function listConversations(profileId: string): ConversationSummary[] {
     const selection = getConversationSelection(row.id);
     let sourceCount = 0;
     try { sourceCount = resolveEffectiveSources(selection).length; } catch { sourceCount = 0; }
-    return { ...row, preview: row.preview.slice(0, 120), sourceCount, scopeLabel: scopeLabel(selection) };
+    return { ...row, preview: parseAnswer(row.preview).body.slice(0, 120), sourceCount, scopeLabel: scopeLabel(selection) };
   });
 }
 
@@ -259,7 +260,11 @@ export async function answerConversationTurn(input: { profileId: string; convers
   db.prepare("UPDATE chat_turns SET status = 'generating', error = '', updated_at = ? WHERE id = ?").run(new Date().toISOString(), turn.id);
   try {
     const sources = db.prepare("SELECT video_id AS videoId FROM message_sources WHERE message_id = ? ORDER BY video_id").all(turn.userMessageId) as Array<{ videoId: string }>;
-    const answer = await generateChatAnswer({ question: turn.question, videoIds: sources.map((source) => source.videoId), modelId: turn.modelId });
+    // Lo hablado antes de esta pregunta (sin las que se quedaron sin respuesta más adelante).
+    const previous = db.prepare(`SELECT role, content, citations_json AS citationsJson FROM messages
+      WHERE conversation_id = ? AND rowid < (SELECT rowid FROM messages WHERE id = ?) ORDER BY rowid DESC LIMIT 6`).all(input.conversationId, turn.userMessageId) as Array<{ role: "user" | "assistant"; content: string; citationsJson: string }>;
+    const history = previous.reverse().map((item) => ({ role: item.role, content: item.content, citations: safeJson<Citation[]>(item.citationsJson, []) }));
+    const answer = await generateChatAnswer({ question: turn.question, videoIds: sources.map((source) => source.videoId), modelId: turn.modelId, history });
     const assistantMessageId = makeId("msg");
     const now = new Date().toISOString();
     db.transaction(() => {
