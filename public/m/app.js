@@ -12,7 +12,7 @@
   let library = null;
   let libraryAt = 0;
   let syncing = false;
-  const view = { tab: "library", query: "", folder: "all", shown: PAGE, detailId: null };
+  const view = { tab: "library", query: "", folder: "all", shown: PAGE, detailId: null, draft: "" };
 
   const escapeHtml = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const fold = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("es");
@@ -138,6 +138,15 @@
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
     inbox: '<svg viewBox="0 0 24 24"><path d="M4 13l2.5-8h11L20 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h4.5l1 2.5h5l1-2.5H20"/></svg>',
   };
+  Object.assign(ICON, {
+    camera: '<svg viewBox="0 0 24 24"><path d="M4 8h3.2l1.6-2.5h6.4L16.800 8H20a1 1 0 0 1 1 1v9.500a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.500" r="3.500"/></svg>',
+    image: '<svg viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="15" rx="2.500"/><circle cx="8.500" cy="9.800" r="1.600"/><path d="M4 17l5-4.500 3.500 3 3-2.500 5 4"/></svg>',
+    file: '<svg viewBox="0 0 24 24"><path d="M6.500 3h7L19 8.500V20a1 1 0 0 1-1 1H6.500a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M13.500 3v5.500H19M9 13h6M9 16.500h4"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1"/><path d="M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/></svg>',
+    note: '<svg viewBox="0 0 24 24"><path d="M4.500 19.500l1-4L16 5a2.100 2.100 0 0 1 3 3L8.500 18.500z"/><path d="M14 7l3 3"/></svg>',
+    send: '<svg viewBox="0 0 24 24"><path d="M12 19V5.500M6 11l6-6 6 6"/></svg>',
+  });
+  const kindIcon = (kind) => ICON[{ image: "image", url: "link", file: "file" }[kind] || "note"];
   function tabs(queueCount) {
     const tab = (id, label) => `<button role="tab" class="${view.tab === id ? "active" : ""}" data-tab="${id}" aria-selected="${view.tab === id}">${ICON[id]}<span>${label}</span>${id === "inbox" && queueCount ? `<b class="badge">${queueCount}</b>` : ""}</button>`;
     return `<nav class="dock" role="tablist">${tab("library", "Biblioteca")}${tab("search", "Buscar")}<button class="dock-add" id="add" aria-label="Guardar algo">+</button>${tab("ask", "Preguntar")}${tab("inbox", "Bandeja")}</nav>`;
@@ -149,15 +158,19 @@
     const box = document.createElement("div");
     box.className = "add-sheet";
     box.innerHTML = `<div class="add-panel" role="dialog" aria-label="Guardar en LUMINA">
-      <label class="add-opt"><span>📷</span><div><strong>Escanear o tomar foto</strong><small>Un libro, una nota, una pizarra: LUMINA lee el texto</small></div><input type="file" accept="image/*" capture="environment" hidden data-files></label>
-      <label class="add-opt"><span>🖼</span><div><strong>Capturas y fotos</strong><small>Elige una o varias de tu galería</small></div><input type="file" accept="image/*" multiple hidden data-files></label>
-      <label class="add-opt"><span>📎</span><div><strong>PDF, audio o video</strong><small>LUMINA lo lee o lo transcribe</small></div><input type="file" accept="application/pdf,audio/*,video/*" multiple hidden data-files></label>
-      <button class="add-opt" data-paste><span>🔗</span><div><strong>Pegar enlace</strong><small>Tweet, TikTok, web… lo que copiaste</small></div></button>
-      <button class="add-opt" data-note><span>✎</span><div><strong>Nota rápida</strong><small>Una idea antes de que se escape</small></div></button>
+      <label class="add-opt"><span>${ICON.camera}</span><div><strong>Escanear o tomar foto</strong><small>Un libro, una nota, una pizarra: LUMINA lee el texto</small></div><input type="file" accept="image/*" capture="environment" hidden data-files></label>
+      <label class="add-opt"><span>${ICON.image}</span><div><strong>Capturas y fotos</strong><small>Elige una o varias de tu galería</small></div><input type="file" accept="image/*" multiple hidden data-files></label>
+      <label class="add-opt"><span>${ICON.file}</span><div><strong>PDF, audio o video</strong><small>LUMINA lo lee o lo transcribe</small></div><input type="file" accept="application/pdf,audio/*,video/*" multiple hidden data-files></label>
+      <button class="add-opt" data-paste><span>${ICON.link}</span><div><strong>Pegar enlace</strong><small>Tweet, TikTok, web… lo que copiaste</small></div></button>
+      <button class="add-opt" data-note><span>${ICON.note}</span><div><strong>Nota rápida</strong><small>Una idea antes de que se escape</small></div></button>
       <form class="add-note" hidden><textarea rows="4" placeholder="Escribe tu idea…"></textarea><button>Guardar nota</button></form>
     </div>`;
     document.body.appendChild(box);
-    const close = () => box.remove();
+    // El botón Atrás de Android cierra este panel en vez de salir de la app.
+    history.pushState({ add: true }, "");
+    const onBack = () => { window.removeEventListener("popstate", onBack); box.remove(); };
+    window.addEventListener("popstate", onBack);
+    const close = () => { if (!box.isConnected) return; box.remove(); history.back(); };
     box.addEventListener("click", (event) => { if (event.target === box) close(); });
     const done = async (share) => {
       if (share.rejected) toast(REJECTED);
@@ -200,9 +213,20 @@
     if (view.folder === "pinned") items = items.filter((item) => item.pinned);
     else if (view.folder === "pending") items = items.filter((item) => !item.consumedAt && item.type !== "note");
     else if (view.folder !== "all") items = items.filter((item) => item.folderIds.includes(view.folder));
-    const terms = fold(view.query).split(/\s+/).filter(Boolean);
-    if (terms.length) items = items.filter((item) => terms.every((term) => term.startsWith("#") ? item.tags.some((tag) => fold(tag.name).startsWith(term.slice(1))) : haystack(item).includes(term)));
-    return items;
+    view.loose = false;
+    const words = fold(view.query).split(/\s+/).filter(Boolean);
+    // Sin palabras de relleno y sin plural: «celulares» también encuentra «celular».
+    const useful = words.filter((word) => word.startsWith("#") || (word.length > 2 && !/^(para|por|con|del|las|los|una|unos|unas|que|como|sobre|algo)$/.test(word)));
+    const terms = (useful.length ? useful : words).map((word) => word.startsWith("#") ? word : word.length > 5 ? word.replace(/(es|s)$/, "") : word.length > 3 ? word.replace(/s$/, "") : word);
+    if (!terms.length) return items;
+    const hits = (item) => terms.filter((term) => term.startsWith("#") ? item.tags.some((tag) => fold(tag.name).startsWith(term.slice(1))) : haystack(item).includes(term)).length;
+    const scored = items.map((item) => [item, hits(item)]);
+    const exact = scored.filter(([, score]) => score === terms.length);
+    if (exact.length || terms.length === 1) return exact.map(([item]) => item);
+    // Nada tiene todas las palabras: se muestra lo que tiene alguna, primero lo que más coincide.
+    const near = scored.filter(([, score]) => score).sort((a, b) => b[1] - a[1]);
+    view.loose = near.length > 0;
+    return near.map(([item]) => item);
   }
 
   const brandClass = (item) => item.brand ? ` b-${item.brand}` : "";
@@ -221,7 +245,7 @@
 
   function libraryView(queueCount) {
     if (!library) {
-      app.innerHTML = `${tabs(queueCount)}<div class="card empty">${connection.state === "online" ? "Bajando tu biblioteca…" : "Todavía no hay copia en este celular. Abre la app en casa, con tu Mac encendida, y se descarga sola."}</div>`;
+      app.innerHTML = `${tabs(queueCount)}<div class="card empty">${connection.state === "online" ? "Bajando tu biblioteca…" : connection.state === "checking" ? "Buscando tu Mac…" : "Todavía no hay copia en este celular. Abre la app en casa, con tu Mac encendida, y se descarga sola."}</div>`;
       bindTabs();
       return;
     }
@@ -232,6 +256,8 @@
       <div class="search"><input id="q" type="search" placeholder="${view.folder !== "all" && library.folders.find((f) => f.id === view.folder) ? `Buscar en ${escapeHtml(library.folders.find((f) => f.id === view.folder).name)}…` : "Busca en tu mente…"}" value="${escapeHtml(view.query)}" enterkeyhint="search" autocomplete="off"></div>
       <div class="chips">${folders.map((folder) => `<button class="chip${view.folder === folder.id ? " active" : ""}" data-folder="${escapeHtml(folder.id)}">${folder.color ? `<i style="border-color:${escapeHtml(folder.color)}"></i>` : ""}${escapeHtml(folder.name)}</button>`).join("")}</div>
       ${!view.query && view.folder === "all" && (library.daily || []).length ? `<section class="daily"><h2>Para repasar hoy</h2><div class="daily-row">${library.daily.map((idea) => `<button class="daily-card" data-open="${escapeHtml(idea.id)}"><blockquote>${escapeHtml(idea.quote.length > 220 ? `${idea.quote.slice(0, 217)}…` : idea.quote)}</blockquote><small>${idea.kind === "highlight" ? "Tu subrayado" : "Idea clave"} · ${escapeHtml(idea.title)}</small></button>`).join("")}</div></section>` : ""}
+      ${view.loose ? `<p class="muted">Nada tiene todas esas palabras; esto es lo más cercano.</p>` : ""}
+      ${view.query.trim().length > 2 ? `<button class="ask-this" id="ask-this">${ICON.ask}<span>Preguntar a LUMINA: «${escapeHtml(view.query.trim())}»</span></button>` : ""}
       ${items.length ? `<p class="count muted">${items.length === 1 ? "1 fuente" : `${items.length} fuentes`}</p><div class="grid">${visible.map(card).join("")}</div>${items.length > visible.length ? `<div class="row"><button class="soft" id="more">Ver más</button></div>` : ""}`
         : `<div class="card empty">${view.query ? "Nada coincide con esa búsqueda." : "Aquí no hay nada todavía."}</div>`}`;
     bindTabs();
@@ -240,8 +266,10 @@
       view.query = input.value;
       view.shown = PAGE;
       clearTimeout(libraryView.timer);
-      libraryView.timer = setTimeout(async () => { await render(); const again = document.getElementById("q"); if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); } }, 180);
+      libraryView.timer = setTimeout(() => void render(), 180);
     });
+    const askThis = document.getElementById("ask-this");
+    if (askThis) askThis.addEventListener("click", async () => { const question = view.query.trim(); view.tab = "ask"; await render(); await askLumina(question); });
     app.querySelectorAll("[data-folder]").forEach((button) => button.addEventListener("click", () => { view.folder = button.dataset.folder; view.shown = PAGE; void render(); }));
     app.querySelectorAll("[data-open]").forEach((button) => button.addEventListener("click", () => openDetail(button.dataset.open)));
     const more = document.getElementById("more");
@@ -283,6 +311,7 @@
   // ---------- Ficha ----------
 
   function openDetail(id) {
+    if (!library || !library.items.some((item) => item.id === id)) { toast("Aún no está en la copia de este celular."); return; }
     view.detailId = id;
     history.pushState({ detail: id }, "", `/m/index.html#${encodeURIComponent(id)}`);
     renderDetail();
@@ -309,9 +338,11 @@
         ${item.media === "audio" ? `<div id="player"><button class="soft" data-play>▶ Escuchar</button></div>` : ""}
         <p class="muted">${escapeHtml(item.author || "")}${item.author ? " · " : ""}Guardado ${escapeHtml(new Date(item.createdAt).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }))}</p>
         ${item.tags.length ? `<div class="tags">${item.tags.map((tag) => `<button class="tag" data-tag="${escapeHtml(tag.name)}">${tag.catalog ? "◆ " : ""}${escapeHtml(tag.name)}</button>`).join("")}</div>` : ""}
-        <div class="row actions-row">
+        ${item.media === "pdf" || item.url ? `<div class="row">
           ${item.media === "pdf" ? `<button id="open-pdf">Abrir PDF</button>` : ""}
-          ${item.url ? `<a class="button" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Abrir original</a>` : ""}
+          ${item.url ? `<a class="button${item.media === "pdf" ? " soft" : ""}" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Abrir original</a>` : ""}
+        </div>` : ""}
+        <div class="row">
           ${item.type === "note" ? "" : `<button class="soft${item.consumedAt ? " on" : ""}" id="consume">${item.consumedAt ? "✓ Leído" : "Ya leí esto"}</button>`}
           <button class="soft${item.pinned ? " on" : ""}" id="pin">${item.pinned ? "✓ En mente" : "En mente"}</button>
         </div>
@@ -319,9 +350,9 @@
         ${item.takeaways.length ? `<section><h2>Para llevarte</h2>${list(item.takeaways)}</section>` : ""}
         ${item.imageText && !item.gist ? `<section><h2>En la imagen</h2><p>${escapeHtml(item.imageText)}</p></section>` : ""}
         ${item.highlights.length ? `<section><h2>Subrayados</h2>${item.highlights.map((h) => `<blockquote>${escapeHtml(h.quote)}${h.note ? `<small>${escapeHtml(h.note)}</small>` : ""}</blockquote>`).join("")}</section>` : ""}
-        ${library.folders.length ? `<section><h2>Carpetas</h2><div class="chips wrap">${library.folders.map((folder) => `<button class="chip${item.folderIds.includes(folder.id) ? " active" : ""}" data-add-folder="${escapeHtml(folder.id)}" ${item.folderIds.includes(folder.id) ? "disabled" : ""}><i style="border-color:${escapeHtml(folder.color)}"></i>${escapeHtml(folder.name)}</button>`).join("")}</div></section>` : ""}
+        ${library.folders.length ? `<section><h2>Espacios</h2><div class="chips wrap">${library.folders.map((folder) => `<button class="chip${item.folderIds.includes(folder.id) ? " active" : ""}" data-add-folder="${escapeHtml(folder.id)}" ${item.folderIds.includes(folder.id) ? "disabled" : ""}><i style="border-color:${escapeHtml(folder.color)}"></i>${escapeHtml(folder.name)}</button>`).join("")}</div></section>` : ""}
         <section><h2>Preguntar sobre esto</h2>
-          <form id="ask-item" class="ask-form"><textarea id="item-question" rows="2" placeholder="${connection.state === "online" ? "¿Cuál es la idea principal?" : "Disponible en casa"}" ${connection.state === "online" ? "" : "disabled"}></textarea><button ${connection.state === "online" ? "" : "disabled"}>Preguntar</button></form>
+          <form id="ask-item" class="ask-form"><textarea id="item-question" rows="1" placeholder="${connection.state === "online" ? "¿Cuál es la idea principal?" : "Disponible en casa"}" ${connection.state === "online" ? "" : "disabled"}></textarea><button class="send" aria-label="Preguntar" ${connection.state === "online" ? "" : "disabled"}>${ICON.send}</button></form>
           <div id="item-answer"></div>
         </section>
         <section><h2>${item.type === "note" ? "Nota" : "Tus notas"}</h2>
@@ -388,7 +419,7 @@
       await core.queueOp({ action: "folder", itemId: item.id, folderId: button.dataset.addFolder });
       await loadLocal();
       renderDetail();
-      toast("Añadido a la carpeta");
+      toast("Añadido al espacio");
       void pushOps();
     }));
     document.getElementById("ask-item").addEventListener("submit", async (event) => {
@@ -404,7 +435,7 @@
     sheet.querySelectorAll("[data-tag]").forEach((button) => button.addEventListener("click", () => {
       view.query = /\s/.test(button.dataset.tag) ? button.dataset.tag : `#${button.dataset.tag}`;
       view.folder = "all";
-      view.tab = "library";
+      view.tab = "search";
       history.back();
     }));
   }
@@ -439,43 +470,64 @@
     return html;
   }
   function sourcesHtml(sources) {
-    const card = (source) => `<button class="source-card" data-open="${escapeHtml(source.id)}"><span class="source-art" data-thumb="${escapeHtml(source.id)}"></span><span class="source-text">${source.label ? `<em>${escapeHtml(source.label)}</em>` : ""}<strong>${escapeHtml(source.title)}</strong>${source.reason ? `<small>${escapeHtml(source.reason)}</small>` : ""}</span></button>`;
+    const art = (id) => { const item = library && library.items.find((entry) => entry.id === id); return item && !item.thumb ? `<span class="source-art">${item.type === "note" ? ICON.note : ICON.file}</span>` : `<span class="source-art" data-thumb="${escapeHtml(id)}"></span>`; };
+    const card = (source) => `<button class="source-card" data-open="${escapeHtml(source.id)}">${art(source.id)}<span class="source-text">${source.label ? `<em>${escapeHtml(source.label)}</em>` : ""}<strong>${escapeHtml(source.title)}</strong>${source.reason ? `<small>${escapeHtml(source.reason)}</small>` : ""}</span></button>`;
     const best = (sources || []).filter((source) => source.group === "best");
     const more = (sources || []).filter((source) => source.group !== "best");
     return `${best.length ? `<h5>Lo que mejor responde</h5><div class="source-cards">${best.map(card).join("")}</div>` : ""}${more.length ? `<details class="source-more" ${best.length ? "" : "open"}><summary>${best.length ? "También relacionados" : "Fuentes"} · ${more.length}</summary><div class="source-cards">${more.map(card).join("")}</div></details>` : ""}`;
   }
-  const chatLog = [];
+  // La conversación se conserva al cerrar la app, y las últimas preguntas viajan con la nueva para entender «¿y cuál es mejor?».
+  let chatLog = [];
   let asking = false;
-  async function askLumina(question, id) {
+  async function askLumina(question) {
+    if (asking || question.length < 2) return;
     asking = true;
-    const entry = { question, id, answer: null };
-    if (!id) chatLog.push(entry);
-    void render();
-    const result = await core.ask(question, id);
-    entry.answer = result;
+    const history = chatLog.filter((entry) => entry.answer && !entry.answer.error).slice(-3)
+      .map((entry) => ({ question: entry.question, answer: entry.answer.content, sources: (entry.answer.sources || []).slice(0, 12).map(({ id, title }) => ({ id, title })) }));
+    const entry = { question, answer: null };
+    chatLog.push(entry);
+    view.draft = "";
+    const field = document.getElementById("question");
+    // Se guarda el teclado para que se vea la respuesta.
+    if (field) { field.value = ""; field.blur(); }
+    await render();
+    showLastQuestion();
+    entry.answer = await core.ask(question, undefined, history);
     asking = false;
-    return entry;
+    chatLog = chatLog.slice(-12);
+    if (connection.state !== "unpaired") await core.setMeta("chat", chatLog.filter((item) => item.answer && !item.answer.error));
+    await render();
+    showLastQuestion();
+  }
+  function showLastQuestion() {
+    const last = [...app.querySelectorAll(".chat .q")].at(-1);
+    if (last && view.tab === "ask" && !view.detailId) window.scrollTo({ top: last.getBoundingClientRect().top + window.scrollY - 16 });
   }
   function askView(queueCount) {
+    const online = connection.state === "online";
+    const last = chatLog.at(-1);
+    const next = !asking && last && last.answer && !last.answer.error ? last.answer.next || [] : [];
+    const ideas = chatLog.length ? next : ((library && library.tags) || []).slice(0, 3).map((tag) => `¿Qué tengo sobre ${tag}?`);
     app.innerHTML = `${tabs(queueCount)}
-      ${connection.state !== "online" ? `<div class="card empty">El chat lo responde tu Mac: funciona cuando estás en casa.</div>` : ""}
+      <div class="title-row"><h1 class="title">Pregunta a tu mente</h1>${chatLog.length && !asking ? `<button class="link" id="new-chat">Nueva</button>` : ""}</div>
+      ${connection.state === "away" ? `<div class="card empty">El chat lo responde tu Mac: funciona cuando estás en casa.</div>` : ""}
       <div class="chat">${chatLog.length ? chatLog.map((entry) => `<div class="q">${escapeHtml(entry.question)}</div>${entry.answer ? entry.answer.error ? `<div class="a error">${escapeHtml(entry.answer.error)}</div>` : `<div class="a">${answerHtml(entry.answer.content)}</div>${sourcesHtml(entry.answer.sources)}` : `<div class="a muted">Buscando en tu biblioteca…</div>`}`).join("")
-        : `<div class="card empty">Pregunta a toda tu biblioteca. Te respondo con lo que has guardado y te muestro de dónde sale.</div>`}</div>
-      <form id="ask" class="ask-form"><textarea id="question" rows="2" placeholder="¿Qué he guardado sobre…?" ${asking ? "disabled" : ""}></textarea><button ${asking ? "disabled" : ""}>Preguntar</button></form>`;
+        : `<p class="muted">Te respondo con lo que has guardado y te muestro de dónde sale.</p>`}
+        ${ideas.length && online ? `<h5>${chatLog.length ? "Sigue por aquí" : "Para empezar"}</h5><div class="ideas">${ideas.map((idea) => `<button class="tag" data-idea="${escapeHtml(idea)}">${escapeHtml(idea)}</button>`).join("")}</div>` : ""}</div>
+      <form id="ask" class="ask-form ask-bar"><textarea id="question" rows="1" placeholder="¿Qué he guardado sobre…?" enterkeyhint="send" aria-label="Tu pregunta">${escapeHtml(view.draft)}</textarea><button class="send" aria-label="Preguntar" ${asking ? "disabled" : ""}>${ICON.send}</button></form>`;
     bindTabs();
     app.querySelectorAll("[data-open]").forEach((button) => button.addEventListener("click", () => openDetail(button.dataset.open)));
+    app.querySelectorAll("[data-idea]").forEach((button) => button.addEventListener("click", () => void askLumina(button.dataset.idea)));
     void paintThumbs(app);
-    document.getElementById("ask").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const question = document.getElementById("question").value.trim();
-      if (question.length < 2 || asking) return;
-      await askLumina(question);
-      await render();
-    });
+    const fresh = document.getElementById("new-chat");
+    if (fresh) fresh.addEventListener("click", async () => { chatLog = []; await core.setMeta("chat", null); await render(); });
+    const form = document.getElementById("ask");
+    const field = document.getElementById("question");
+    field.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); } });
+    form.addEventListener("submit", (event) => { event.preventDefault(); void askLumina(field.value.trim()); });
   }
 
-  // Tras compartir: elegir carpeta para lo recién guardado (opcional).
-  // Al guardar: dice la verdad sobre dónde está (en espera o ya en la Mac) y deja elegir carpeta y etiquetas.
+  // Al guardar: dice la verdad sobre dónde está (en espera o ya en la Mac) y deja elegir espacio y etiquetas.
   function savePanel(batch) {
     document.querySelectorAll(".save-panel").forEach((panel) => panel.remove());
     const folders = library ? library.folders : [];
@@ -486,7 +538,7 @@
     bar.setAttribute("role", "dialog");
     bar.setAttribute("aria-label", "Guardado");
     bar.innerHTML = `<div class="save-head"><p class="save-state" role="status">En espera…</p><button class="link" data-done>Listo</button></div>
-      ${folders.length ? `<small class="muted">Carpeta</small><div class="chips">${folders.map((folder) => `<button class="chip" data-pick="${escapeHtml(folder.id)}"><i style="border-color:${escapeHtml(folder.color)}"></i>${escapeHtml(folder.name)}</button>`).join("")}</div>` : ""}
+      ${folders.length ? `<small class="muted">Espacio</small><div class="chips">${folders.map((folder) => `<button class="chip" data-pick="${escapeHtml(folder.id)}"><i style="border-color:${escapeHtml(folder.color)}"></i>${escapeHtml(folder.name)}</button>`).join("")}</div>` : ""}
       <small class="muted">Etiquetas</small>
       <div class="save-tags"></div>
       <form class="save-tag-form"><input type="text" maxlength="40" placeholder="Buscar o crear etiqueta…" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="Etiqueta"><button>Añadir</button></form>`;
@@ -544,7 +596,7 @@
 
   let inboxKey = "";
   async function inboxView(queue) {
-    const key = JSON.stringify([queue.map((item) => [item.id, item.error || ""]), (await core.list("sent")).length, (await core.list("ops")).length, connection.state]);
+    const key = JSON.stringify([queue.map((item) => [item.id, item.error || ""]), (await core.list("sent")).length, (await core.list("ops")).length, connection.state, libraryAt]);
     if (key === inboxKey && app.querySelector(".dock [data-tab=inbox].active")) return;
     inboxKey = key;
     // Cada miniatura conserva su misma URL entre refrescos (si se recrea, la imagen parpadea).
@@ -554,10 +606,11 @@
     const pendingOps = (await core.list("ops")).length;
     const thumb = (item) => {
       if (item.kind === "image" && item.blob) { if (!inboxUrls.has(item.id)) inboxUrls.set(item.id, URL.createObjectURL(item.blob)); const url = inboxUrls.get(item.id); return `<span class="thumb" style="background-image:url('${url}')"></span>`; }
-      return `<span class="thumb">${item.kind === "url" ? "↗" : item.kind === "file" ? "▤" : "✎"}</span>`;
+      return `<span class="thumb">${kindIcon(item.kind)}</span>`;
     };
     const label = (item) => item.kind === "file" ? item.name : item.kind === "image" ? (item.title || item.name || "Imagen") : item.kind === "url" ? (item.title || item.url) : item.text;
     app.innerHTML = `${tabs(queue.length)}
+      <h1 class="title">Bandeja</h1>
       <section>
         ${queue.length ? `<div class="list">${queue.map((item) => `
           <div class="item">${thumb(item)}<div><strong>${escapeHtml(label(item))}</strong>
@@ -569,11 +622,12 @@
         ${pendingOps && connection.state !== "online" ? `<p class="muted" style="margin-top:10px">${pendingOps === 1 ? "1 cambio" : `${pendingOps} cambios`} de tu biblioteca se enviarán al volver a casa.</p>` : ""}
       </section>
       ${sent.length ? `<section><h2>Ya está en tu Mac</h2><div class="list">${sent.map((item) => `
-        <div class="item"><span class="thumb">${item.kind === "image" ? "▣" : item.kind === "url" ? "↗" : item.kind === "file" ? "▤" : "✎"}</span><div><strong>${escapeHtml(item.label)}</strong><small>${item.duplicate ? "Ya estaba" : "Recibido"} · ${ago(item.sentAt)}</small></div></div>`).join("")}</div></section>` : ""}
+        <div class="item"${library && library.items.some((entry) => entry.id === item.luminaId) ? ` data-open="${escapeHtml(item.luminaId)}" role="button" tabindex="0"` : ""}><span class="thumb">${kindIcon(item.kind)}</span><div><strong>${escapeHtml(item.label)}</strong><small>${item.duplicate ? "Ya estaba" : "Recibido"} · ${ago(item.sentAt)}</small></div></div>`).join("")}</div></section>` : ""}
       <section class="muted" style="text-align:center">
         <button class="link" id="unpair">Desvincular este celular</button>
       </section>`;
     bindTabs();
+    app.querySelectorAll("[data-open]").forEach((row) => { row.addEventListener("click", () => openDetail(row.dataset.open)); row.addEventListener("keydown", (event) => { if (event.key === "Enter") openDetail(row.dataset.open); }); });
     const sendButton = document.getElementById("send");
     if (sendButton) sendButton.addEventListener("click", () => void sendNow());
     app.querySelectorAll("[data-remove]").forEach((button) => button.addEventListener("click", async () => { await core.remove("queue", Number(button.dataset.remove)); await render(); }));
@@ -595,7 +649,9 @@
   function bindTabs() {
     app.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", async () => {
       const search = button.dataset.tab === "search";
-      view.tab = search ? "library" : button.dataset.tab;
+      view.tab = button.dataset.tab;
+      // «Biblioteca» muestra todo; la búsqueda vive en «Buscar».
+      if (view.tab === "library") { view.query = ""; view.shown = PAGE; }
       window.scrollTo(0, 0);
       await render();
       if (search) { const input = document.getElementById("q"); if (input) input.focus(); }
@@ -604,7 +660,18 @@
     if (add) add.addEventListener("click", addSheet);
   }
 
+  // Repintar no debe borrar lo que se está escribiendo ni quitar el teclado.
   async function render() {
+    const active = document.activeElement;
+    const typing = active && app.contains(active) && (active.id === "q" || active.id === "question") ? { id: active.id, start: active.selectionStart, end: active.selectionEnd } : null;
+    const field = document.getElementById("question");
+    if (field) view.draft = field.value;
+    await paint();
+    const again = typing && document.getElementById(typing.id);
+    if (again && document.activeElement !== again) { again.focus({ preventScroll: true }); again.setSelectionRange(typing.start, typing.end); }
+  }
+
+  async function paint() {
     setStatus();
     if (!window.isSecureContext) {
       app.innerHTML = `<section class="card"><p class="lead">Abre LUMINA con la dirección segura (https).</p><p class="muted">Sin ella, Android no deja instalar la app ni recibir lo que compartes. Mira la guía en Ajustes → Celular, en tu Mac.</p></section>`;
@@ -640,6 +707,7 @@
     if (Number(params.get("rejected") || "0")) toast(REJECTED);
     if (location.search || location.hash) history.replaceState(null, "", "/m/index.html");
     await loadLocal();
+    chatLog = (await core.getMeta("chat")) || [];
     // Con copia guardada, la biblioteca aparece al instante y luego se actualiza.
     connection = library ? { state: "checking" } : connection;
     if (library || !(await core.getMeta("token"))) await render();
@@ -658,6 +726,21 @@
     // Una vez cada 10 minutos basta; la copia cambia poco.
     if (Date.now() - libraryAt > 10 * 60 * 1000) await sync();
   });
+
+  // Si la Mac no se encontró, se vuelve a buscar sola mientras la app está abierta.
+  async function reconnect() {
+    if (document.visibilityState !== "visible" || connection.state !== "away" || reconnect.busy) return;
+    reconnect.busy = true;
+    try {
+      const found = await core.ping();
+      if (found.state === "away" || connection.state !== "away") return;
+      connection = found;
+      await render();
+      if (found.state === "online") { if ((await core.list("queue")).length) await sendNow(); await sync(); }
+    } finally { reconnect.busy = false; }
+  }
+  setInterval(() => void reconnect(), 20000);
+  window.addEventListener("online", () => void reconnect());
 
   void start();
 })();

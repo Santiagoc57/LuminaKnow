@@ -136,12 +136,21 @@
     const token = await getMeta("token");
     if (!token) return { state: "unpaired" };
     try {
-      const response = await withTimeout(fetch("/api/extension/ping", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }), 4000);
+      const response = await patientGet("/api/extension/ping", token, 5000);
       if (response.status === 401) return { state: "revoked" };
       if (!response.ok) return { state: "away" };
       const data = await response.json();
       return { state: "online", name: data.profile && data.profile.name };
     } catch { return { state: "away" }; }
+  }
+
+  // Android encuentra la Mac por su nombre (….local) y a veces falla o tarda aunque esté al lado:
+  // antes de decir «sin conexión» se intenta tres veces.
+  async function patientGet(path, token, ms) {
+    for (let attempt = 1; ; attempt += 1) {
+      try { return await withTimeout(fetch(path, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }), ms); }
+      catch (error) { if (attempt === 3) throw error; await new Promise((resolve) => setTimeout(resolve, 500 * attempt)); }
+    }
   }
 
   const asleep = (response) => response.status >= 502 && response.status <= 504;
@@ -153,6 +162,8 @@
     if (!token) return { sent: 0, pending: (await list("queue")).length, state: "unpaired" };
     const items = (await list("queue")).sort((a, b) => a.id - b.id);
     let sent = 0;
+    // Primero se confirma que la Mac está (con reintentos): lo que se envía no se repite, para no guardarlo dos veces.
+    if (items.length) { const link = await ping(); if (link.state !== "online") return { sent, pending: items.length, state: link.state }; }
     for (const item of items) {
       let response;
       try {
@@ -245,7 +256,7 @@
     if (opsState !== "online") return { state: opsState };
     let library;
     try {
-      const response = await withTimeout(fetch("/api/mobile/library", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }), 30000);
+      const response = await patientGet("/api/mobile/library", token, 30000);
       if (response.status === 401) return { state: "revoked" };
       if (!response.ok) return { state: "away" };
       library = await response.json();
@@ -297,20 +308,22 @@
 
   // Al desvincular, la copia sale del celular.
   // Preguntar a la Mac (a una fuente o a toda la biblioteca). Necesita estar en casa.
-  async function ask(question, id) {
+  async function ask(question, id, history) {
     const token = await getMeta("token");
     if (!token) return { error: "Vincula el celular primero." };
+    if ((await ping()).state !== "online") return { error: "Tu Mac no está al alcance. El chat funciona en casa." };
     try {
-      const response = await request("/api/mobile/ask", token, { question, id }, 120000);
+      const response = await request("/api/mobile/ask", token, { question, id, history }, 120000);
       const data = await response.json().catch(() => ({}));
       return response.ok ? data : { error: data.error || "No se pudo responder." };
-    } catch { return { error: "Tu Mac no está al alcance. El chat funciona en casa." }; }
+    } catch (error) { return { error: error.message === "timeout" ? "Tu Mac tardó demasiado en responder. Prueba otra vez." : "Se cortó la conexión con tu Mac. Prueba otra vez." }; }
   }
 
   // Enlace temporal a la copia del Mac (video, audio o PDF). La primera vez puede tardar: el Mac la baja.
   async function play(id) {
     const token = await getMeta("token");
     if (!token) return { error: "Vincula el celular primero." };
+    if ((await ping()).state !== "online") return { error: "Se ve cuando tu Mac está al alcance." };
     try {
       const response = await request("/api/mobile/play", token, { id }, 270000);
       const data = await response.json().catch(() => ({}));
@@ -357,6 +370,7 @@
     await setMeta("token", null);
     await setMeta("library", null);
     await setMeta("libraryAt", null);
+    await setMeta("chat", null);
     await clear("thumbs");
     await clear("ops");
   }

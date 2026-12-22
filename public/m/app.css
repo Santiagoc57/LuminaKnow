@@ -74,7 +74,6 @@ button.icon { min-height: 40px; width: 40px; padding: 0; background: var(--card)
 .detail ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { min-height: 30px; padding: 0 12px; background: var(--card); color: var(--ink); font-size: 13px; font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); }
-.actions-row > * { flex: 1 1 auto; }
 button.soft.on { background: var(--ink); color: var(--bg); box-shadow: none; }
 blockquote { margin: 0; padding: 10px 14px; border-left: 3px solid var(--accent); border-radius: 0 12px 12px 0; background: var(--card); }
 blockquote small { display: block; margin-top: 6px; color: var(--muted); }
@@ -199,3 +198,28 @@ video.player { background: #000; }
 .source-text strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; font-weight: 600; line-height: 1.3; }
 .source-text small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .source-more summary { padding: 6px 2px 10px; color: var(--muted); font-size: 13.5px; }
+
+/* Misma cabecera y mismos trazos en todas las pantallas */
+.top { padding-bottom: 8px; }
+.title { margin: 6px 2px 0; font-family: var(--serif); font-size: 28px; font-style: italic; font-weight: 400; letter-spacing: -.01em; line-height: 1.2; }
+.title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.thumb svg, .add-opt svg, .source-art svg, .send svg, .ask-this svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.add-opt > span { color: var(--ink); }
+.source-art { display: grid; place-items: center; color: var(--muted); }
+.item[data-open] { cursor: pointer; }
+.grid .tile:not(.is-text) .tile-meta strong { -webkit-line-clamp: 2; }
+.ask-this { justify-content: flex-start; min-height: 48px; padding: 8px 16px; border-radius: 14px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 500; line-height: 1.3; text-align: left; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.ask-this svg { color: var(--accent); }
+
+/* La pregunta se escribe abajo, junto al pulgar */
+.ask-form { grid-template-columns: minmax(0,1fr) 44px; align-items: end; gap: 6px; padding: 5px; border: 1px solid var(--line); border-radius: 25px; background: var(--card); }
+.ask-form textarea { min-height: 42px; max-height: 132px; padding: 9px 4px 9px 14px; border: 0; background: none; field-sizing: content; resize: none; }
+.ask-form textarea:focus { outline: none; }
+.ask-form:focus-within { border-color: var(--accent); }
+.send { width: 42px; height: 42px; min-height: 42px; padding: 0; background: var(--accent); color: #fff; }
+.ask-bar { position: fixed; z-index: 4; left: 50%; bottom: calc(106px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(calc(100% - 20px), 560px); box-shadow: 0 6px 22px rgba(0,0,0,.1); }
+body:has(.ask-bar) { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
+.ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.ideas .tag { min-height: 36px; padding: 7px 14px; line-height: 1.3; text-align: left; }
+/* Con el teclado abierto, la barra de abajo se aparta. */
+@media (max-height: 520px) and (max-width: 560px) { .dock { display: none; } .ask-bar { bottom: 10px; } body:has(.ask-bar) { padding-bottom: 80px; } }
