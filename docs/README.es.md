@@ -1,26 +1,12 @@
-<p align="center">
-  <img src="../public/og.png" alt="LUMINA" width="720" />
-</p>
+# LUMINA
 
-<h1 align="center">LUMINA</h1>
+Guarda fuentes y haz preguntas sobre tu biblioteca.
 
+**[Cómo empezar](#instalaci%C3%B3n-paso-a-paso)** · [English](../README.md) · [Contacto](https://github.com/Santiagoc57/LuminaKnow/issues/new?title=Contacto%20%7C%20LUMINA)
 
-<p align="center"><sub><a href="../README.md">🇺🇸 English</a> · <strong>🇪🇸 Español</strong></sub></p>
+**Primera prueba.** En macOS, guarda un artículo público y búscalo por una palabra del título. Revisa antes los ajustes de IA. El proveedor configurado puede recibir texto e imágenes y cobrar por el uso de la API.
 
-<p align="center">
-  <strong>Tu segunda mente, privada y en tu propio Mac.</strong><br />
-  Guarda lo que encuentras en internet (videos, tweets, webs, imágenes, PDF) y LUMINA lo resume, lo ordena y te deja preguntarle lo que quieras.
-</p>
-
-<p align="center">
-  <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-555" />
-  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-black" />
-  <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca" />
-  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-local-003b57" />
-  <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green" />
-</p>
-
----
+<img src="assets/social-preview.png" width="480" alt="LUMINA · macOS · Personal library">
 
 ## ¿De qué va esto? (explicado en un minuto)
 
@@ -30,13 +16,13 @@
 2. **LUMINA trabaja por ti.** Lee la fuente, escribe un resumen en español, le pone un título claro, la etiqueta por temas y la conecta con cosas parecidas que ya tenías.
 3. **Encuentras y preguntas.** Lo buscas como hablarías («lo de diseño que guardé en septiembre») o le haces preguntas a tu biblioteca: *«¿Qué dicen mis videos sobre productividad?»*. Las respuestas te dicen de dónde salen y, en los videos, el minuto exacto.
 
-Se inspira en apps como **mymind**, con una diferencia importante: **todo vive en tu Mac**. No hay cuenta en la nube ni servidor de otra empresa guardando tus cosas.
+La biblioteca usa SQLite en tu Mac. La sincronización opcional con iCloud y las solicitudes de IA pueden enviar datos fuera del equipo.
 
 ## ¿Para quién es?
 
 - Para quien guarda mucho contenido y quiere **encontrarlo y aprovecharlo** después.
-- Para quien quiere **privacidad**: tus datos no salen de tu computadora.
-- Para quien usa **Mac**. Es lo único necesario; además se puede usar desde el celular y desde otros Mac de tu casa.
+- Para quien busca una biblioteca local con un proveedor de IA configurable.
+- Para quien usa Mac y quiere acceder también desde un celular vinculado.
 
 ## Qué puede hacer
 
@@ -46,7 +32,7 @@ Se inspira en apps como **mymind**, con una diferencia importante: **todo vive e
 | 🧩 **Extensión para Chrome y Firefox** | Un botón en cada tweet y un icono discreto sobre imágenes y videos. Al guardar se abre una ventanita para cambiar el título, elegir etiquetas y espacio y escribir una nota. En las webs toma una captura como portada. |
 | 📱 **Desde el celular** | Una app que se instala desde el navegador y aparece en el menú «Compartir». Permite leer tu biblioteca sin conexión y usar el chat. También puedes enviar enlaces por Telegram. |
 | ✨ **Resúmenes con IA** | Ideas clave en español, títulos que explican de qué trata cada cosa y un resumen minuto a minuto de los videos. |
-| 👁️ **Lee imágenes en tu Mac** | Con la visión de Apple reconoce el texto dentro de las fotos, los objetos y los colores, sin enviar nada fuera. |
+| 👁️ **Lee imágenes en tu Mac** | Con la visión de Apple reconoce el texto dentro de las fotos, los objetos y los colores, en el dispositivo. |
 | 🔎 **Buscador que entiende** | Fechas habladas («ayer», «en marzo»), tipos (`tipo:pdf`), colores, texto dentro de imágenes y momentos dentro de los videos. |
 | 🗂️ **Espacios inteligentes** | Tableros que se llenan solos según reglas, como «todo lo de diseño web». Cada espacio tiene su chat y se puede ver como documento o como línea de tiempo. |
 | 💬 **Chat con tu biblioteca** | Pregúntale a todo, a un espacio o a una sola fuente. Las respuestas siempre citan de dónde salen. |
@@ -66,12 +52,12 @@ Se inspira en apps como **mymind**, con una diferencia importante: **todo vive e
    │  • base de datos      │     (los datos quedan en la carpeta data/)
    │  • visión de Apple    │
    └──────────┬────────────┘
-              │ solo el texto necesario, cuando pides un resumen o haces una pregunta
+              │ texto o imágenes para análisis por IA
               ▼
      IA (Gemini u OpenAI, con tu propia clave)
 ```
 
-La IA es lo único externo. Usa **tu propia clave** y solo recibe el texto necesario para resumir o responder. Todo lo demás (guardar, buscar, leer imágenes, ordenar) ocurre en tu Mac.
+Apple Vision realiza el reconocimiento local. El análisis de imágenes con IA envía imágenes al servicio configurado (OpenAI o Gemini). Los resúmenes y el chat también pueden enviar texto de las fuentes.
 
 ## Instalación paso a paso
 
@@ -81,7 +67,7 @@ La IA es lo único externo. Usa **tu propia clave** y solo recibe el texto neces
 - Un Mac con macOS 13 (Ventura) o posterior.
 - [Node.js](https://nodejs.org) 20 o posterior: descárgalo e instálalo como cualquier programa.
 - [Homebrew](https://brew.sh) y, con él, las herramientas de video: `brew install yt-dlp ffmpeg`
-- Una clave de IA. Sirve la de [Google Gemini](https://aistudio.google.com/apikey), que tiene un plan gratuito, o la de OpenAI.
+- Una clave de IA. Sirve la de [Google Gemini](https://aistudio.google.com/apikey), o la de OpenAI.
 
 **2. Descarga LUMINA**
 
@@ -120,10 +106,10 @@ Después, en los ajustes de la extensión, vincúlala con el código que aparece
 ## Preguntas frecuentes
 
 **¿Mis datos se suben a algún lado?**
-No. Se guardan en la carpeta `data/` de tu Mac, y esa carpeta nunca se sube a GitHub. Lo único que sale es el texto que se manda a la IA cuando pides un resumen o haces una pregunta.
+La base local se guarda en `data/`. Las consultas de IA pueden incluir texto e imágenes. Si activas la sincronización con iCloud, también se transfieren datos a iCloud.
 
 **¿Cuánto cuesta?**
-LUMINA es gratis. Solo pagas la IA si superas el plan gratuito de tu proveedor. En Ajustes ves cuánto llevas gastado en el mes.
+El coste depende de la cuenta, el proveedor y el modelo. Revisa la facturación del proveedor antes de importar una biblioteca grande.
 
 **¿Funciona en Windows o Linux?**
 La biblioteca web sí podría, pero la app, la lectura de imágenes y la sincronización con iCloud están hechas para Mac.
@@ -172,6 +158,10 @@ La extensión y el celular se conectan a tu Mac con un código de vinculación p
 
 [MIT](../LICENSE): puedes usarlo, modificarlo y compartirlo libremente.
 
----
+## Contacto y colaboración
 
-<p align="center">Hecho con cariño para uso personal · Tus ideas se quedan contigo.</p>
+¿Te interesa LUMINA o quieres colaborar? [No dudes en contactarme por GitHub](https://github.com/Santiagoc57/LuminaKnow/issues/new?title=Contacto%20%7C%20LUMINA).
+
+[Reporta un error](https://github.com/Santiagoc57/LuminaKnow/issues/new?template=bug.md) o [propón una mejora](https://github.com/Santiagoc57/LuminaKnow/issues/new?template=feature.md). Para empezar, prueba la guía y envía una corrección con el paso que te generó dudas.
+
+Los reportes son públicos. Omite datos personales y credenciales. Si te resultó útil, puedes dejar una estrella o [ver mis otros proyectos](https://github.com/Santiagoc57?tab=repositories).
