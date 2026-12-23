@@ -83,7 +83,10 @@ function ftsMatches(question: string) {
   }
 }
 
-async function retrieveEvidence(question: string, videoIds: string[], wide = false, keepIds: string[] = [], smart: SmartQuery = { intent: "", searches: [], terms: [] }) {
+const NO_HINTS: SmartQuery = { intent: "", searches: [], terms: [] };
+
+// Todos los fragmentos de esas fuentes, del que más responde al que menos.
+export async function rankUnits(question: string, videoIds: string[], smart: SmartQuery = NO_HINTS) {
   const db = getDb();
   const rows = db.prepare(`
     SELECT r.id, r.video_id AS videoId, v.title AS videoTitle, v.url AS videoUrl, v.source_type AS sourceType, r.source_kind AS sourceKind,
@@ -101,15 +104,18 @@ async function retrieveEvidence(question: string, videoIds: string[], wide = fal
   const embeddingModel = currentEmbeddingModel();
   const matches = ftsMatches(question);
   const generic = /resumen|idea central|compar|relaci|diferencia|en com[uú]n|conclusi/i.test(question);
-  const ranked: RetrievalRow[] = rows.map((row) => {
+  return rows.map((row) => {
     const vector = queryVectors.length && row.embedding && row.embeddingModel === embeddingModel ? floatArray(row.embedding) : null;
     const semantic = vector ? Math.max(...queryVectors.map((query) => cosineSimilarity(query, vector))) : 0;
     const lexical = wordScore(`${row.videoTitle}\n${row.tagNames ?? ""}\n${row.text}`);
     const fts = matches.has(row.id) ? 1 : 0;
     const summaryBoost = generic && row.sourceKind === "summary" ? 0.12 : 0;
     return { ...row, score: semantic * 0.66 + lexical * 0.22 + fts * 0.12 + summaryBoost };
-  }).sort((a, b) => b.score - a.score);
+  }).sort((a, b) => b.score - a.score) as RetrievalRow[];
+}
 
+async function retrieveEvidence(question: string, videoIds: string[], wide = false, keepIds: string[] = [], smart: SmartQuery = NO_HINTS) {
+  const ranked = await rankUnits(question, videoIds, smart);
   const perVideo = new Map<string, number>();
   const selected: RetrievalRow[] = [];
   // En una conversación, los guardados de la respuesta anterior siguen a mano («compáralas», «¿cuál es mejor?»).

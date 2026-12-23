@@ -59,6 +59,13 @@ while ((match = rule.exec(strip))) {
     const replaced = value
       .replace(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi, (hex) => { const next = darkColor(hex, property); if (next) changed = true; return next || hex; })
       .replace(/rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/g, (_all, alpha) => { changed = true; return /background/.test(property) ? `rgba(32, 31, 29, ${alpha})` : `rgba(255, 255, 255, ${Math.min(0.2, Number(alpha))})`; })
+      // Superficies claras casi opacas que no son blanco puro (la cabecera de la biblioteca, por ejemplo).
+      .replace(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*(0?\.9\d*)\)/g, (all, r, g, b, alpha) => {
+        const next = /background/.test(property) && darkColor(`#${[r, g, b].map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`, property);
+        if (!next || Math.min(r, g, b) < 200) return all;
+        changed = true;
+        return next.replace(")", ` / ${alpha})`);
+      })
       .replace(/^white$|\bwhite\b(?=\s|$|;)/g, () => { changed = true; return /background/.test(property) ? "hsl(30 6% 15%)" : "white"; });
     if (changed && !/gradient/.test(value)) declarations.push(`${property}: ${replaced}`);
   }
