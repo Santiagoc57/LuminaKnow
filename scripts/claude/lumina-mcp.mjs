@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Puente entre Claude y LUMINA (protocolo MCP por entrada y salida estándar). Solo habla con LUMINA en este mismo Mac.
+// Puente entre Claude o ChatGPT y LUMINA (protocolo MCP por entrada y salida estándar). Solo habla con LUMINA en este mismo Mac.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -40,7 +40,7 @@ const message = (content, isError = false) => ({ content: [{ type: "text", text:
 async function call(tool, args) {
   let key = "";
   try { key = fs.readFileSync(KEY_FILE, "utf8").trim(); } catch { /* desconectado */ }
-  if (!key) return message("Claude está desconectado de LUMINA en este Mac. Se activa en LUMINA → Ajustes → Inteligencia artificial → Claude.", true);
+  if (!key) return message("LUMINA está desconectado de Claude y ChatGPT en este Mac. Se activa en LUMINA → Ajustes → Inteligencia artificial → Claude y ChatGPT.", true);
   let response;
   try {
     response = await fetch(`${URL_BASE}/api/claude`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify({ tool, args }), signal: AbortSignal.timeout(60_000) });

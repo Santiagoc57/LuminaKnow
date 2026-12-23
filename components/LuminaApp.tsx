@@ -501,19 +501,19 @@ function SettingsModal({ bootstrap, onClose, onSaved }: { bootstrap: Bootstrap; 
   );
 }
 
-// Interruptor para que Claude consulte LUMINA desde sus chats en este Mac.
+// Interruptor para que Claude y ChatGPT consulten LUMINA desde sus chats en este Mac.
 function ClaudeRow({ say }: { say: (text: string) => void }) {
   const [connected, setConnected] = useState<boolean | null>(null);
   useEffect(() => { void jsonRequest<{ connected: boolean }>("/api/settings/claude").then((status) => setConnected(status.connected)).catch(() => setConnected(null)); }, []);
   if (connected === null) return null;
   const change = async (next: boolean) => {
-    try { setConnected((await jsonRequest<{ connected: boolean }>("/api/settings/claude", { method: "POST", body: JSON.stringify({ connected: next }) })).connected); say(next ? "Claude puede consultar LUMINA" : "Claude desconectado"); }
+    try { setConnected((await jsonRequest<{ connected: boolean }>("/api/settings/claude", { method: "POST", body: JSON.stringify({ connected: next }) })).connected); say(next ? "Claude y ChatGPT pueden consultar LUMINA" : "Claude y ChatGPT desconectados"); }
     catch (cause) { say(cause instanceof Error ? cause.message : "No se pudo cambiar."); }
   };
   return <div className="set-group">
     <div className="set-row stack">
-      <div><strong>Claude</strong><small>En un chat de Claude, pide «dale un vistazo a LUMINA y dime qué nos sirve». Busca, lee y mira imágenes; solo escribe notas nuevas si se lo pides. Lo que abra se envía a Claude.</small></div>
-      <label className="settings-check"><input type="checkbox" checked={connected} onChange={(event) => void change(event.target.checked)} /> Dejar que Claude consulte LUMINA en este Mac</label>
+      <div><strong>Claude y ChatGPT</strong><small>En un chat de sus apps para Mac, pide «dale un vistazo a LUMINA y dime qué nos sirve». Buscan, leen y miran imágenes; solo escriben notas nuevas si se lo pides. Lo que abran se envía a Anthropic o a OpenAI.</small></div>
+      <label className="settings-check"><input type="checkbox" checked={connected} onChange={(event) => void change(event.target.checked)} /> Dejar que consulten LUMINA en este Mac</label>
     </div>
   </div>;
 }

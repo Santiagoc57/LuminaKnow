@@ -3,8 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-// Llave de este Mac para que Claude consulte LUMINA. Vive fuera de la biblioteca (no viaja por iCloud)
-// y solo la lee tu usuario. Si no existe, Claude está desconectado.
+// Llave de este Mac para que Claude y ChatGPT consulten LUMINA. Vive fuera de la biblioteca (no viaja por iCloud)
+// y solo la lee tu usuario. Si no existe, están desconectados.
 export function claudeKeyPath() {
   return process.env.LUMINA_CLAUDE_KEY || path.join(os.homedir(), "Library", "Application Support", "LUMINA", "claude-key");
 }

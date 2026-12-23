@@ -41,15 +41,15 @@ La biblioteca usa SQLite en tu Mac. La sincronización opcional con iCloud y las
 | 🖥️ **App de Mac** | `LUMINA.app` con su icono en el Dock. Se abre en su propia ventana y, si quieres, arranca sola al encender el Mac. |
 | ☁️ **Varios Mac con iCloud** | Sincroniza tu biblioteca entre tus Mac por iCloud Drive. Si hay un conflicto, nada se pierde: la otra versión se guarda aparte. |
 
-### Pídele a Claude que mire tu LUMINA
+### Pídele a Claude o a ChatGPT que mire tu LUMINA
 
-¿Estás creando algo en Claude? Dile *«dale un vistazo a LUMINA y dime qué nos sirve»*. Claude busca por significado, lee lo que guardaste y mira las imágenes. Puede añadir una nota nueva si se lo pides, y no puede cambiar ni borrar nada.
+¿Estás creando algo en Claude o ChatGPT? Dile *«dale un vistazo a LUMINA y dime qué nos sirve»*. Busca por significado, lee lo que guardaste y mira las imágenes. Puede añadir una nota nueva si se lo pides, y no puede cambiar ni borrar nada.
 
 ```bash
 node scripts/claude/conectar.mjs
 ```
 
-Ejecútalo una vez en cada Mac y luego cierra y abre Claude. Funciona en la app de Claude y en Claude Code, con LUMINA encendida. Tu biblioteca sigue en tu Mac, pero lo que Claude abra se envía a Claude. Se apaga en **Ajustes → Inteligencia artificial → Claude**.
+Ejecútalo una vez en cada Mac y luego cierra y abre Claude y ChatGPT. Funciona en las dos apps para Mac, en Claude Code y en Codex (no en sus páginas web), con LUMINA encendida. Tu biblioteca sigue en tu Mac, pero lo que abran se envía a Anthropic o a OpenAI. Se apaga para los dos en **Ajustes → Inteligencia artificial → Claude y ChatGPT**.
 
 ## Cómo funciona por dentro (sin tecnicismos)
 
