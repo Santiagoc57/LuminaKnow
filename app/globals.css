@@ -3295,11 +3295,29 @@ button.cite-num:hover { background: var(--accent); color: #fff; }
 .lv-organize-group h3 { margin: 6px 8px 2px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6f6a62; }
 .lv-organize-group h3 i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid; }
 .lv-organize-group h3 small { color: #a09b93; font-weight: 600; }
+.lv-organize-group h3 input { min-width: 0; flex: 1; height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; letter-spacing: 0; text-transform: none; }
+.lv-organize-group h3 em { padding: 2px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 10.5px; font-style: normal; letter-spacing: 0; text-transform: none; }
+/* Ordenar etiquetas: cada grupo dice dónde quedan; las fichas marcadas son las que cambian. */
+.lv-tidy { z-index: 400; }
+.lv-tidy-group { padding: 8px 8px 12px; }
+.lv-tidy-group + .lv-tidy-group { border-top: 1px solid var(--soft-line); }
+.lv-tidy-group h3 { margin: 0 0 7px; font-weight: 500; }
+.lv-tidy .lv-tidy-group h3 button { width: auto; min-height: 0; padding: 0; gap: 5px; background: none; color: var(--muted); font-size: 12.5px; opacity: 1; }
+.lv-tidy-group h3 b { color: var(--ink); font-weight: 650; }
+.lv-tidy-group h3 small { color: var(--muted); }
+.lv-tidy-group > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.lv-tidy .lv-tidy-group > div button { width: auto; min-height: 28px; padding: 3px 11px; gap: 5px; border: 1px solid var(--line); border-radius: 99px; font-size: 12.5px; }
+.lv-tidy .lv-tidy-group > div button.on { border-color: var(--accent); background: var(--accent-soft); }
+.lv-tidy .lv-tidy-group > div button:not(.on) { text-decoration: line-through; }
+.lv-tidy-group > div svg { color: var(--accent); }
+.lv-tidy-group > div small { color: var(--muted); }
+.lv-tagmore > footer button.link { height: auto; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; }
 .lv-drag-dock-tags button { height: 32px !important; font-size: 12.5px !important; }
 .lv-drag-dock-tags button svg { opacity: .7; }
 :root[data-theme="dark"] .lv-tagmore { background: #1f1e1b; color: #eee; }
 :root[data-theme="dark"] .lv-tagmore-list button:hover { background: #2a2825; }
 :root[data-theme="dark"] .lv-tagmore > header > button, :root[data-theme="dark"] .lv-tagmore > footer button:not(.primary) { background: #2a2825; border-color: #3a3732; color: #ddd; }
+html:root[data-theme="dark"] .lv-tagmore > footer button.primary { background: var(--accent); color: #fff; }
 :root[data-theme="dark"] .lv-tagmore-bar button, :root[data-theme="dark"] .lv-folder-chips .lv-organize-chip { background: rgba(231,94,58,.12); }
 :root[data-theme="dark"] .lv-tile-menu kbd { background: #2c2a26; color: #a59e93; }
 .lv-title-row { display: flex; align-items: flex-start; gap: 8px; }

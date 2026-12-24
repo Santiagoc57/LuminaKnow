@@ -9,6 +9,8 @@ const VISION_LABELS_ES = visionLabels as Record<string, string>;
 
 const dataDirectory = process.env.LUMINA_DATA_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "data");
 export const databasePath = path.join(dataDirectory, "lumina.sqlite");
+// Candado: una prueba que olvide elegir su carpeta temporal se detiene aquí, en vez de escribir en tu biblioteca.
+if (process.env.NODE_TEST_CONTEXT && !process.env.LUMINA_DATA_DIR) throw new Error("Las pruebas necesitan LUMINA_DATA_DIR antes de cargar lib/db: nunca usan la biblioteca real.");
 
 declare global {
   var __luminaDb: Database.Database | undefined;
@@ -85,6 +87,8 @@ function migrate(db: Database.Database) {
       collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
       PRIMARY KEY(video_id, collection_id)
     );
+    -- Etiquetas unidas o quitadas al ordenar: la IA usa la de destino (o ninguna) en vez de crearlas otra vez.
+    CREATE TABLE IF NOT EXISTS tag_aliases (key TEXT PRIMARY KEY, tag_id TEXT);
     CREATE TABLE IF NOT EXISTS notes (
       video_id TEXT PRIMARY KEY REFERENCES videos(id) ON DELETE CASCADE,
       content TEXT NOT NULL,

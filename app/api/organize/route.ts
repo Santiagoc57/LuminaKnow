@@ -2,7 +2,7 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth";
 import { apiError } from "@/lib/http";
-import { planInbox } from "@/lib/organize";
+import { INBOX_LIMIT, planInbox } from "@/lib/organize";
 
 export const runtime = "nodejs";
 
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export async function POST(request: Request) {
   try {
     await requireProfile();
-    const { videoIds } = z.object({ videoIds: z.array(z.string().min(1).max(80)).min(1).max(40) }).parse(await request.json());
+    const { videoIds } = z.object({ videoIds: z.array(z.string().min(1).max(80)).min(1).max(INBOX_LIMIT) }).parse(await request.json());
     return NextResponse.json(await planInbox(videoIds));
   } catch (error) { return apiError(error); }
 }

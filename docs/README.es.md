@@ -37,13 +37,13 @@ La biblioteca usa SQLite en tu Mac. La sincronización opcional con iCloud y las
 | 🗂️ **Espacios inteligentes** | Tableros que se llenan solos según reglas, como «todo lo de diseño web». Cada espacio tiene su chat y se puede ver como documento o como línea de tiempo. |
 | 💬 **Chat con tu biblioteca** | Pregúntale a todo, a un espacio o a una sola fuente. Las respuestas siempre citan de dónde salen. |
 | 🖍️ **Subrayados y recortes** | Subraya frases y añade notas; cuando vuelves a visitar esa web, se ven resaltadas. |
-| 🧹 **Limpieza inteligente** | Te propone qué conservar y qué olvidar, une etiquetas repetidas y mejora los títulos. |
+| 🧹 **Limpieza inteligente** | Te propone qué conservar y qué olvidar, une etiquetas repetidas (y lo puedes deshacer), propone espacios para lo que está suelto y mejora los títulos. |
 | 🖥️ **App de Mac** | `LUMINA.app` con su icono en el Dock. Se abre en su propia ventana y, si quieres, arranca sola al encender el Mac. |
 | ☁️ **Varios Mac con iCloud** | Sincroniza tu biblioteca entre tus Mac por iCloud Drive. Si hay un conflicto, nada se pierde: la otra versión se guarda aparte. |
 
 ### Pídele a Claude o a ChatGPT que mire tu LUMINA
 
-¿Estás creando algo en Claude o ChatGPT? Dile *«dale un vistazo a LUMINA y dime qué nos sirve»*. Busca por significado, lee lo que guardaste y mira las imágenes. Puede añadir una nota nueva si se lo pides, y no puede cambiar ni borrar nada.
+¿Estás creando algo en Claude o ChatGPT? Dile *«dale un vistazo a LUMINA y dime qué nos sirve»*. Busca por significado, lee lo que guardaste y mira las imágenes. También ve lo último que guardaste y encuentra parecidos. Si se lo pides, añade notas, enlaces o guardados a un espacio. No puede borrar nada ni reescribir lo que guardaste.
 
 ```bash
 node scripts/claude/conectar.mjs

@@ -47,7 +47,7 @@ The library uses SQLite on your Mac. Optional iCloud sync and AI requests can tr
 
 ### Ask Claude or ChatGPT to look at your LUMINA
 
-Working on something in Claude or ChatGPT? Say *"take a look at LUMINA and tell me what we can use"*. It searches by meaning, reads what you saved and looks at the images. It can add a new note if you ask, and it can't change or delete anything.
+Working on something in Claude or ChatGPT? Say *"take a look at LUMINA and tell me what we can use"*. It searches by meaning, reads what you saved and looks at the images. It can also list what you saved recently and find similar items. If you ask, it adds notes, links, or items to a space. It can't delete anything or rewrite what you saved.
 
 ```bash
 node scripts/claude/conectar.mjs

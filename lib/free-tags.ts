@@ -59,8 +59,9 @@ export function ensureFreeTag(rawName: string, kind: "ai" | "manual" = "manual",
 export function syncAiFreeTags(videoId: string, topics: string[]) {
   const db = getDb();
   const known = tagsByKey();
+  const aliases = new Map((db.prepare("SELECT a.key, t.name FROM tag_aliases a LEFT JOIN tags t ON t.id = a.tag_id").all() as Array<{ key: string; name: string | null }>).map((row) => [row.key, row.name]));
   const unique = new Map<string, string>();
-  topics.map(cleanFreeTagName).filter(Boolean).forEach((name) => { const key = freeTagKey(name); if (key && !unique.has(key)) unique.set(key, name); });
+  topics.map(cleanFreeTagName).map((name) => known.has(freeTagKey(name)) ? name : aliases.has(freeTagKey(name)) ? aliases.get(freeTagKey(name)) ?? "" : name).filter(Boolean).forEach((name) => { const key = freeTagKey(name); if (key && !unique.has(key)) unique.set(key, name); });
   const names = [...unique.values()].slice(0, MAX_FREE_TAGS_PER_SOURCE);
   db.transaction(() => {
     db.prepare("DELETE FROM video_tags WHERE video_id = ? AND origin = 'ai' AND tag_id IN (SELECT id FROM tags WHERE level = 'free')").run(videoId);

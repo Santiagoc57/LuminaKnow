@@ -1,4 +1,4 @@
-import { getDb, refreshVideoSearch } from "./db";
+import { getDb } from "./db";
 
 // Etiquetas que dicen lo mismo con otras palabras: «Terapia» y «terapia cognitivo-conductual», «Diseño web» y «diseño-web».
 // Solo se proponen; nada se une sin que lo confirmes.
@@ -65,21 +65,4 @@ export function similarTagPairs(limit = 40): SimilarTagPair[] {
     }
   }
   return pairs.sort((x, y) => y.score - x.score || (y.keep.uses + y.merge.uses) - (x.keep.uses + x.merge.uses)).slice(0, limit).map(({ score: _score, ...pair }) => pair);
-}
-
-// Pasa las fuentes de «merge» a «keep» y borra «merge». Una etiqueta del catálogo nunca se borra.
-export function mergeTags(keepId: string, mergeId: string) {
-  if (keepId === mergeId) throw new Error("Elige dos etiquetas distintas.");
-  const db = getDb();
-  const keep = db.prepare("SELECT id, level FROM tags WHERE id = ?").get(keepId) as { id: string; level: string } | undefined;
-  const merge = db.prepare("SELECT id, level FROM tags WHERE id = ?").get(mergeId) as { id: string; level: string } | undefined;
-  if (!keep || !merge) throw new Error("Una de las etiquetas ya no existe.");
-  if (merge.level === "primary" || merge.level === "secondary") throw new Error("Las etiquetas del catálogo no se pueden fundir en otra.");
-  const videoIds = (db.prepare("SELECT video_id AS id FROM video_tags WHERE tag_id = ?").all(mergeId) as Array<{ id: string }>).map((row) => row.id);
-  db.transaction(() => {
-    db.prepare("INSERT OR IGNORE INTO video_tags(video_id, tag_id, origin, confidence) SELECT video_id, ?, origin, confidence FROM video_tags WHERE tag_id = ?").run(keepId, mergeId);
-    db.prepare("DELETE FROM tags WHERE id = ?").run(mergeId);
-  })();
-  videoIds.forEach((id) => refreshVideoSearch(id));
-  return { moved: videoIds.length };
 }

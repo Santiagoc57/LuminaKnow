@@ -12,7 +12,7 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0",
     "pretest": "node scripts/ensure-native.mjs",
-    "test": "LUMINA_AI_RETRY_MS=0 LUMINA_BACKUP_DIR=$(mktemp -d) node --import tsx --test tests/*.test.ts",
+    "test": "LUMINA_AI_RETRY_MS=0 LUMINA_DATA_DIR=$(mktemp -d) LUMINA_BACKUP_DIR=$(mktemp -d) node --import tsx --test tests/*.test.ts",
     "lint": "eslint . --ignore-pattern .next",
     "backup": "node --import tsx scripts/backup.ts",
     "restore": "node --import tsx scripts/restore.ts",

@@ -1,10 +1,12 @@
 import { getDb } from "./db";
-import { ensureBudget, getAIProvider, getGemini, getOpenAI, GEMINI_TEXT_MODEL, openAICostFor, recordUsage, TAG_MODEL } from "./ai";
+import { getAIProvider } from "./ai";
+import { askJson } from "./ask-json";
 import { meaningPrints, normalized } from "./semantic-search";
 import { listSmartSpaces } from "./spaces";
 import { cosineSimilarity } from "./utils";
 
-export type OrganizePlan = { placements: Array<{ videoId: string; spaceId: string; reason: string }>; usedAI: boolean };
+// Un espacio propuesto todavía no existe: su id es «new:…» hasta que lo aceptas.
+export type OrganizePlan = { newSpaces: Array<{ id: string; name: string }>; placements: Array<{ videoId: string; spaceId: string; reason: string }>; usedAI: boolean };
 
 type Source = { id: string; title: string; gist: string; tags: string };
 
@@ -44,54 +46,73 @@ async function localHints(videoIds: string[], spaces: Array<{ id: string; itemId
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["placements"],
+  required: ["newSpaces", "placements"],
   properties: {
+    newSpaces: { type: "array", items: { type: "object", additionalProperties: false, required: ["spaceId", "name"], properties: { spaceId: { type: "string" }, name: { type: "string" } } } },
     placements: { type: "array", items: { type: "object", additionalProperties: false, required: ["videoId", "spaceId", "reason"], properties: {
       videoId: { type: "string" }, spaceId: { type: "string" }, reason: { type: "string" },
     } } },
   },
 };
 
-// Plan para la bandeja: a qué espacio va cada cosa que todavía no está en ninguno. No cambia nada: solo propone.
+export const INBOX_LIMIT = 150;
+const MIN_NEW_SPACE = 4;
+
+// Plan para la bandeja: a qué espacio va cada cosa suelta y qué espacios nuevos harían falta. No cambia nada: solo propone.
 export async function planInbox(videoIds: string[]): Promise<OrganizePlan> {
   const spaces = listSmartSpaces();
-  if (!spaces.length) throw new Error("Primero crea algún espacio: el plan reparte lo de la bandeja entre tus espacios.");
-  const sources = loadSources(videoIds.slice(0, 40));
-  if (!sources.length) return { placements: [], usedAI: false };
+  const sources = loadSources(videoIds.slice(0, INBOX_LIMIT));
+  if (!sources.length) return { newSpaces: [], placements: [], usedAI: false };
   let hints = new Map<string, Array<{ spaceId: string; score: number }>>();
-  try { hints = await localHints(sources.map((source) => source.id), spaces); } catch { /* sin modelo local: solo la IA */ }
+  try { if (spaces.length) hints = await localHints(sources.map((source) => source.id), spaces); } catch { /* sin modelo local: solo la IA */ }
   const local = () => sources.flatMap((source) => {
     const best = hints.get(source.id)?.[0];
     if (!best || best.score < 0.18) return [];
     const space = spaces.find((item) => item.id === best.spaceId)!;
     return [{ videoId: source.id, spaceId: best.spaceId, reason: `Se parece a lo que ya tienes en «${space.name}».` }];
   });
-  const provider = getAIProvider();
-  if (provider === "none") return { placements: local(), usedAI: false };
+  if (getAIProvider() === "none") return { newSpaces: [], placements: local(), usedAI: false };
+  // Claves cortas: con más de cien elementos, los ids largos solo gastan y confunden.
   const titles = new Map(loadSources(spaces.flatMap((space) => space.itemIds.slice(-6))).map((source) => [source.id, source.title]));
-  const spaceBrief = spaces.map((space) => ({ spaceId: space.id, name: space.name, rule: space.query || "", examples: space.itemIds.slice(-6).map((id) => titles.get(id)).filter(Boolean) }));
-  const itemBrief = sources.map((source) => ({ videoId: source.id, title: source.title, about: source.gist, tags: source.tags, closestSpaces: (hints.get(source.id) ?? []).map((hint) => spaces.find((space) => space.id === hint.spaceId)?.name).filter(Boolean) }));
-  const prompt = `Ordena la bandeja de una biblioteca personal. Cada elemento de BANDEJA todavía no está en ningún espacio.\n\nESPACIOS (con ejemplos de lo que ya contienen):\n${JSON.stringify(spaceBrief)}\n\nBANDEJA:\n${JSON.stringify(itemBrief)}\n\nPara cada elemento elige el spaceId del espacio al que claramente pertenece, o "" si ninguno encaja bien. Es mejor dejarlo en la bandeja que forzarlo. "closestSpaces" es una pista automática, no una orden. En "reason" explica en español, en menos de 12 palabras, por qué va ahí (vacío si "").`;
+  const spaceBrief = spaces.map((space, index) => ({ spaceId: `e${index + 1}`, name: space.name, rule: space.query || "", examples: space.itemIds.slice(-6).map((id) => titles.get(id)).filter(Boolean) }));
+  const itemBrief = sources.map((source, index) => ({ videoId: `v${index + 1}`, title: source.title, about: source.gist.slice(0, 180), tags: source.tags.slice(0, 160), closestSpaces: (hints.get(source.id) ?? []).map((hint) => spaces.find((space) => space.id === hint.spaceId)?.name).filter(Boolean) }));
+  const prompt = `Ordena la bandeja de una biblioteca personal. Cada elemento de BANDEJA todavía no está en ningún espacio.
+
+ESPACIOS que ya existen (con ejemplos de lo que contienen):
+${JSON.stringify(spaceBrief)}
+
+BANDEJA:
+${JSON.stringify(itemBrief)}
+
+1. Si un elemento pertenece claramente a un espacio existente, ponlo ahí.
+2. Para lo que no encaje, propón en "newSpaces" hasta 6 espacios nuevos (spaceId "n1", "n2"…). Cada uno debe reunir al menos ${MIN_NEW_SPACE} elementos de la bandeja y servir para algo concreto que la persona querría volver a consultar. Nombre en español, de 1 a 4 palabras, claro y distinto de los que ya existen. Nada de cajones como «Varios» u «Otros».
+3. Lo que no encaje en ninguno no lo incluyas en "placements": es mejor dejarlo suelto que forzarlo.
+
+Cada elemento va a un solo espacio. "closestSpaces" es una pista automática, no una orden. En "reason" explica en español, en menos de 10 palabras, por qué va ahí.`;
   try {
-    ensureBudget();
-    let parsed: { placements?: OrganizePlan["placements"] } = {};
-    if (provider === "gemini") {
-      const response = await getGemini()!.models.generateContent({ model: GEMINI_TEXT_MODEL, contents: prompt, config: { systemInstruction: "Eres un bibliotecario digital cuidadoso. Responde únicamente JSON válido, en español.", responseMimeType: "application/json", responseJsonSchema: SCHEMA } });
-      parsed = JSON.parse(response.text || "{}");
-      const usage = response.usageMetadata;
-      if (usage) recordUsage("organize_inbox", GEMINI_TEXT_MODEL, usage.promptTokenCount || 0, usage.candidatesTokenCount || 0, 0);
-    } else {
-      const response = await getOpenAI()!.responses.create({ model: TAG_MODEL, input: [{ role: "system", content: "Eres un bibliotecario digital cuidadoso. Responde en español." }, { role: "user", content: prompt }], text: { format: { type: "json_schema", name: "organize_inbox", strict: true, schema: SCHEMA } } });
-      parsed = JSON.parse(response.output_text || "{}");
-      if (response.usage) recordUsage("organize_inbox", TAG_MODEL, response.usage.input_tokens, response.usage.output_tokens, openAICostFor(TAG_MODEL, response.usage.input_tokens, response.usage.output_tokens));
+    const answer = await askJson<{ newSpaces: Array<{ spaceId: string; name: string }>; placements: OrganizePlan["placements"] }>("organize_inbox", "Eres un bibliotecario digital cuidadoso. Escribes en español.", prompt, SCHEMA);
+    const existing = new Map(spaces.map((space, index) => [`e${index + 1}`, space.id]));
+    const fresh = new Map<string, { id: string; name: string }>();
+    for (const space of answer.newSpaces ?? []) {
+      const name = space.name.trim().slice(0, 60);
+      // Si propone uno que ya existe con otro nombre de clave, se usa el que hay.
+      const twin = spaces.find((item) => item.name.toLocaleLowerCase("es") === name.toLocaleLowerCase("es"));
+      if (twin) existing.set(space.spaceId, twin.id);
+      else if (name && !existing.has(space.spaceId) && ![...fresh.values()].some((item) => item.name.toLocaleLowerCase("es") === name.toLocaleLowerCase("es"))) fresh.set(space.spaceId, { id: `new:${space.spaceId}`, name });
     }
-    const known = new Set(spaces.map((space) => space.id));
-    const wanted = new Set(sources.map((source) => source.id));
     const seen = new Set<string>();
-    const placements = (parsed.placements ?? []).filter((item) => wanted.has(item.videoId) && known.has(item.spaceId) && !seen.has(item.videoId) && seen.add(item.videoId))
-      .map((item) => ({ videoId: item.videoId, spaceId: item.spaceId, reason: item.reason.trim().slice(0, 120) }));
-    return { placements, usedAI: true };
-  } catch {
-    return { placements: local(), usedAI: false };
+    const placed = (answer.placements ?? []).flatMap((item) => {
+      const source = sources[Number(item.videoId.slice(1)) - 1];
+      const spaceId = existing.get(item.spaceId) ?? fresh.get(item.spaceId)?.id;
+      if (!/^v\d+$/.test(item.videoId) || !source || !spaceId || seen.has(source.id)) return [];
+      seen.add(source.id);
+      return [{ videoId: source.id, spaceId, reason: item.reason.trim().slice(0, 120) }];
+    });
+    const newSpaces = [...fresh.values()].filter((space) => placed.filter((item) => item.spaceId === space.id).length >= MIN_NEW_SPACE);
+    const usable = new Set([...existing.values(), ...newSpaces.map((space) => space.id)]);
+    return { newSpaces, placements: placed.filter((item) => usable.has(item.spaceId)), usedAI: true };
+  } catch (error) {
+    console.warn("[LUMINA] La IA no pudo ordenar la bandeja:", error instanceof Error ? error.message.slice(0, 200) : error);
+    return { newSpaces: [], placements: local(), usedAI: false };
   }
 }

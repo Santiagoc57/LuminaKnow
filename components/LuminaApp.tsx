@@ -58,6 +58,7 @@ import { matchesLibraryQuery, parseLibraryQuery } from "@/lib/library-query";
 import { isProvisionalSummary } from "@/lib/summary";
 import { BulkTaggingModal, GraphWorkspace, KnowledgeHome } from "./ConnectedWorkspaces";
 import { DailyReview } from "./ReviewViews";
+import { TidyTagsPanel } from "./TidyTags";
 import { DetailModal, SerendipityWorkspace, SpacesWorkspace, spaceVideos, TikTokIcon } from "./DiscoverViews";
 import { isTikTokUrl } from "@/lib/utils";
 import { UnifiedChatWorkspace } from "./UnifiedChat";
@@ -491,7 +492,7 @@ function SettingsModal({ bootstrap, onClose, onSaved }: { bootstrap: Bootstrap; 
             {tab === "ai" && <AISettings bootstrap={bootstrap} onSaved={onSaved} say={say} />}
             {tab === "capture" && <><ExtensionSettings bootstrap={bootstrap} onSaved={onSaved} say={say} /><MobileSection /><TelegramSection /><WatchFoldersSection /></>}
             {tab === "sync" && <ICloudSection />}
-            {tab === "maintenance" && <MaintenanceSection report={bootstrap.maintenance} />}
+            {tab === "maintenance" && <MaintenanceSection report={bootstrap.maintenance} onChanged={onSaved} />}
             {tab === "data" && <DataSettings say={say} />}
           </div>
           {notice && <p className="settings-toast" role="status"><Check size={14} /> {notice}</p>}
@@ -512,7 +513,7 @@ function ClaudeRow({ say }: { say: (text: string) => void }) {
   };
   return <div className="set-group">
     <div className="set-row stack">
-      <div><strong>Claude y ChatGPT</strong><small>En un chat de sus apps para Mac, pide «dale un vistazo a LUMINA y dime qué nos sirve». Buscan, leen y miran imágenes; solo escriben notas nuevas si se lo pides. Lo que abran se envía a Anthropic o a OpenAI.</small></div>
+      <div><strong>Claude y ChatGPT</strong><small>En un chat de sus apps para Mac, pide «dale un vistazo a LUMINA y dime qué nos sirve». Buscan, leen y miran imágenes; si se lo pides, añaden notas, enlaces o guardados a un espacio. No pueden borrar. Lo que abran se envía a Anthropic o a OpenAI.</small></div>
       <label className="settings-check"><input type="checkbox" checked={connected} onChange={(event) => void change(event.target.checked)} /> Dejar que consulten LUMINA en este Mac</label>
     </div>
   </div>;
@@ -883,7 +884,7 @@ function MobileSection() {
   </div>;
 }
 
-function MaintenanceSection({ report }: { report?: Bootstrap["maintenance"] }) {
+function MaintenanceSection({ report, onChanged }: { report?: Bootstrap["maintenance"]; onChanged: () => void | Promise<void> }) {
   const [duplicates, setDuplicates] = useState<Array<{ reason: string; items: MaintenanceItem[] }> | null>(null);
   const [broken, setBroken] = useState<MaintenanceItem[] | null>(null);
   const [busy, setBusy] = useState("");
@@ -904,17 +905,9 @@ function MaintenanceSection({ report }: { report?: Bootstrap["maintenance"] }) {
   };
   const saveCopies = async () => { setBusy("copies"); try { const result = await jsonRequest<{ saved: number; pending: number }>("/api/maintenance", { method: "POST", body: JSON.stringify({ action: "snapshots" }) }); setCopies(result.saved ? `Copias guardadas: ${result.saved}.${result.pending ? ` ${result.pending} páginas no respondieron.` : ""}` : result.pending ? `${result.pending} páginas no respondieron.` : "Todas las webs ya tenían copia."); } finally { setBusy(""); } };
   const archive = async (id: string) => { await jsonRequest(`/api/videos/${id}`, { method: "PATCH", body: JSON.stringify({ action: "archive" }) }); setArchived((current) => new Set([...current, id])); };
-  type TagSide = { id: string; name: string; uses: number; catalog: boolean };
-  const [similar, setSimilar] = useState<Array<{ keep: TagSide; merge: TagSide; reason: string; done?: string }> | null>(null);
+  const [tidyOpen, setTidyOpen] = useState(false);
   const [retitled, setRetitled] = useState<Array<{ id: string; before: string; after: string }> | null>(null);
   const improveTitles = async () => { setBusy("titles"); try { setRetitled((await jsonRequest<{ changed: NonNullable<typeof retitled> }>("/api/maintenance", { method: "POST", body: JSON.stringify({ action: "retitle" }) })).changed); } finally { setBusy(""); } };
-  const findSimilar = async () => { setBusy("tags"); try { setSimilar((await jsonRequest<{ pairs: NonNullable<typeof similar> }>("/api/maintenance", { method: "POST", body: JSON.stringify({ action: "similar-tags" }) })).pairs); } finally { setBusy(""); } };
-  // Une «merge» en «keep»; el botón ⇄ invierte cuál se conserva (salvo si la otra es del catálogo).
-  const mergePair = async (index: number, keep: TagSide, merge: TagSide) => {
-    await jsonRequest("/api/maintenance", { method: "POST", body: JSON.stringify({ action: "merge-tags", keepId: keep.id, mergeId: merge.id }) });
-    setSimilar((current) => current?.map((pair, i) => i === index ? { ...pair, done: `Unidas en «${keep.name}»` } : pair) ?? null);
-  };
-  const swapPair = (index: number) => setSimilar((current) => current?.map((pair, i) => i === index && !pair.keep.catalog ? { ...pair, keep: pair.merge, merge: pair.keep } : pair) ?? null);
   const row = (item: MaintenanceItem, extra?: React.ReactNode) => <li key={item.id} className={archived.has(item.id) ? "done" : ""}>
     <a href={`/?video=${encodeURIComponent(item.id)}`}>{item.title || item.url}</a>
     <small>{item.createdAt ? new Date(item.createdAt).toLocaleDateString("es") : item.url.replace(/^https?:\/\//, "").slice(0, 48)}</small>
@@ -930,14 +923,10 @@ function MaintenanceSection({ report }: { report?: Bootstrap["maintenance"] }) {
       <button className="secondary-button" disabled={Boolean(busy) || Boolean(retag?.running)} onClick={() => void startRetag()}>{retag?.running ? `Reetiquetando… ${retag.done}/${retag.total}` : "Reetiquetar con IA"}</button>
       <button className="secondary-button" disabled={Boolean(busy)} onClick={() => void saveCopies()}>{busy === "copies" ? "Guardando copias…" : "Guardar copias de las webs"}</button>
       <button className="secondary-button" disabled={Boolean(busy)} onClick={() => void improveTitles()} title="Tweets, capturas y webs con título de relleno reciben un título que dice de qué tratan">{busy === "titles" ? "Escribiendo títulos…" : "Mejorar títulos"}</button>
-      <button className="secondary-button" disabled={Boolean(busy)} onClick={() => void findSimilar()}>{busy === "tags" ? "Buscando…" : "Etiquetas parecidas"}</button>
+      <button className="secondary-button" disabled={Boolean(busy)} onClick={() => setTidyOpen(true)} title="Une las que dicen lo mismo y quita las que no ayudan; se puede deshacer">Ordenar etiquetas</button>
     </div>
     {retitled && (retitled.length ? <div className="lv-maint-group"><strong>Títulos nuevos</strong><ul>{retitled.map((item) => <li key={item.id}><span>{item.after}</span><small>antes: {item.before.slice(0, 80)}</small></li>)}</ul></div> : <small>Todos los títulos ya están bien.</small>)}
-    {similar && (similar.length ? <div className="lv-maint-group"><strong>Etiquetas que dicen casi lo mismo</strong><ul>{similar.map((pair, index) => <li key={`${pair.keep.id}-${pair.merge.id}`} className={pair.done ? "done" : ""}>
-      <span>«{pair.merge.name}» <small>({pair.merge.uses})</small> → «{pair.keep.name}»{pair.keep.catalog ? " ◆" : ""} <small>({pair.keep.uses})</small></span>
-      <small>{pair.reason}</small>
-      {pair.done ? <span>{pair.done}</span> : <>{!pair.keep.catalog && !pair.merge.catalog && <button className="secondary-button" title="Conservar la otra" aria-label="Conservar la otra" onClick={() => swapPair(index)}>⇄</button>}<button className="secondary-button" onClick={() => void mergePair(index, pair.keep, pair.merge)}>Unir</button></>}
-    </li>)}</ul></div> : <small>No hay etiquetas parecidas.</small>)}
+    {tidyOpen && <TidyTagsPanel onClose={() => setTidyOpen(false)} onApplied={onChanged} />}
     {copies && <small>{copies}</small>}
     {retag && !retag.running && <small>Reetiquetado: {retag.total} fuentes revisadas, {retag.changed} con etiquetas nuevas{retag.failed ? `, ${retag.failed} sin respuesta de la IA` : ""}.</small>}
     {duplicates && (duplicates.length ? duplicates.map((group, index) => <div key={index} className="lv-maint-group"><strong>{group.reason}</strong><ul>{group.items.map((item) => row(item))}</ul></div>) : <small>No hay duplicados.</small>)}
@@ -1128,7 +1117,7 @@ function LibraryScopeNavigation({ data, libraryScope, onLibraryScope, placement 
   </nav>;
 }
 
-function CanonicalTagNavigation({ data, selectedIds, open, onToggleOpen, onChange, onMigrate }: { data: Bootstrap; selectedIds: string[]; open: boolean; onToggleOpen: () => void; onChange: (ids: string[]) => void; onMigrate: () => void }) {
+function CanonicalTagNavigation({ data, selectedIds, open, onToggleOpen, onChange, onMigrate, onTidy }: { data: Bootstrap; onTidy: () => void; selectedIds: string[]; open: boolean; onToggleOpen: () => void; onChange: (ids: string[]) => void; onMigrate: () => void }) {
   const primaryTags = data.tags.filter((tag) => tag.level === "primary").sort((a, b) => a.sortOrder - b.sortOrder);
   const [expandedParents, setExpandedParents] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
@@ -1145,7 +1134,7 @@ function CanonicalTagNavigation({ data, selectedIds, open, onToggleOpen, onChang
     return data.videos.filter((video) => video.tags.some((item) => accepted.has(item.id))).length;
   };
   return <section className={`canonical-tag-navigation taxonomy-collapsible ${open ? "open" : ""}`} aria-label="Filtrar por etiquetas">
-    <header><button className="taxonomy-section-toggle" onClick={onToggleOpen} aria-expanded={open}><ChevronDown size={15} /><Hash size={14} /><strong>Etiquetas</strong></button>{selectedIds.length > 0 && <button onClick={() => onChange([])}>Limpiar</button>}<button className="taxonomy-migrate" onClick={onMigrate} title="Reclasificar la biblioteca">Revisar</button></header>
+    <header><button className="taxonomy-section-toggle" onClick={onToggleOpen} aria-expanded={open}><ChevronDown size={15} /><Hash size={14} /><strong>Etiquetas</strong></button>{selectedIds.length > 0 && <button onClick={() => onChange([])}>Limpiar</button>}<button className="taxonomy-migrate" onClick={onMigrate} title="Reclasificar la biblioteca">Revisar</button><button className="taxonomy-migrate" onClick={onTidy} title="Une las etiquetas que dicen lo mismo y quita las que no ayudan">Ordenar</button></header>
     {open && <div className="canonical-tag-tree">
       {primaryTags.map((tag) => {
         const children = data.tags.filter((child) => child.level === "secondary" && child.parentIds.includes(tag.id)).sort((a, b) => a.sortOrder - b.sortOrder);
@@ -1189,6 +1178,7 @@ export function LuminaApp({ initialSurface = "home", initialConversationId = nul
   const [appNow] = useState(() => Date.now());
   const [commandOpen, setCommandOpen] = useState(false);
   const [taxonomyMigrationOpen, setTaxonomyMigrationOpen] = useState(false);
+  const [tidyTagsOpen, setTidyTagsOpen] = useState(false);
   const [activeCollection, setActiveCollection] = useState<string | null>(null);
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [activeTagIds, setActiveTagIds] = useState<string[]>([]);
@@ -1511,7 +1501,7 @@ export function LuminaApp({ initialSurface = "home", initialConversationId = nul
       <button className="mobile-menu" onClick={() => setMobileSidebar(true)} aria-label="Abrir biblioteca"><Menu size={20} /></button>
       <div className={mobileSidebar ? "mobile-sidebar-wrap open" : "mobile-sidebar-wrap"} onMouseDown={(event) => event.target === event.currentTarget && setMobileSidebar(false)}>
         <div className="navigation-shell">
-          <AppRail data={data} surface={surface} sidebarCollapsed={sidebarCollapsed} onAdd={() => setAddOpen(true)} onHome={goLogo} onChat={() => newChat()} onGraph={goGraph} onLearning={goLearning} onSpaces={goSpaces} onSerendipity={goSerendipity} onToggleSidebar={toggleSidebar} onSettings={() => setSettingsOpen(true)} onLogout={() => void logout()} panels={[{ key: "shelf", label: "En mente", icon: <Pin size={19} />, render: (close) => <ShelfPanel videos={data.videos.filter((video) => video.topPosition !== null && video.topPosition !== undefined).sort((a, b) => (a.topPosition ?? 0) - (b.topPosition ?? 0))} onOpen={(id) => { close(); setPreviewId(id); }} /> }, ...(brokenSources(data.videos).length ? [{ key: "issues", label: "Fuentes sin analizar", tone: "alert" as const, badge: brokenSources(data.videos).length, icon: <CircleAlert size={19} />, render: (close: () => void) => <AiIssuesPanel videos={brokenSources(data.videos)} lastError={data.aiLastError || ""} onOpen={(id) => { close(); setPreviewId(id); }} onRetried={async () => { await loadBootstrap(); }} /> }] : [])]} tagsActive={activeTagIds.length > 0} tagPanel={(close) => <CanonicalTagNavigation data={data} selectedIds={activeTagIds} open onToggleOpen={close} onChange={(ids) => { setActiveTagIds(ids); setLibraryScope("all"); setSurface("home"); setSelectedId(null); setActiveCollection(null); setActiveSpaceId(null); }} onMigrate={() => { close(); setTaxonomyMigrationOpen(true); }} />} />
+          <AppRail data={data} surface={surface} sidebarCollapsed={sidebarCollapsed} onAdd={() => setAddOpen(true)} onHome={goLogo} onChat={() => newChat()} onGraph={goGraph} onLearning={goLearning} onSpaces={goSpaces} onSerendipity={goSerendipity} onToggleSidebar={toggleSidebar} onSettings={() => setSettingsOpen(true)} onLogout={() => void logout()} panels={[{ key: "shelf", label: "En mente", icon: <Pin size={19} />, render: (close) => <ShelfPanel videos={data.videos.filter((video) => video.topPosition !== null && video.topPosition !== undefined).sort((a, b) => (a.topPosition ?? 0) - (b.topPosition ?? 0))} onOpen={(id) => { close(); setPreviewId(id); }} /> }, ...(brokenSources(data.videos).length ? [{ key: "issues", label: "Fuentes sin analizar", tone: "alert" as const, badge: brokenSources(data.videos).length, icon: <CircleAlert size={19} />, render: (close: () => void) => <AiIssuesPanel videos={brokenSources(data.videos)} lastError={data.aiLastError || ""} onOpen={(id) => { close(); setPreviewId(id); }} onRetried={async () => { await loadBootstrap(); }} /> }] : [])]} tagsActive={activeTagIds.length > 0} tagPanel={(close) => <CanonicalTagNavigation data={data} selectedIds={activeTagIds} open onToggleOpen={close} onChange={(ids) => { setActiveTagIds(ids); setLibraryScope("all"); setSurface("home"); setSelectedId(null); setActiveCollection(null); setActiveSpaceId(null); }} onMigrate={() => { close(); setTaxonomyMigrationOpen(true); }} onTidy={() => { close(); setTidyTagsOpen(true); }} />} />
           {!sidebarCollapsed && (surface === "chat" ? <ChatHistorySidebar conversations={conversations} activeId={activeConversationId} onNew={() => newChat()} onOpen={openConversation} onRename={async (id, title) => { await jsonRequest(`/api/conversations/${id}`, { method: "PATCH", body: JSON.stringify({ title }) }); await loadConversations(); }} onPin={async (id, pinned) => { await jsonRequest(`/api/conversations/${id}`, { method: "PATCH", body: JSON.stringify({ pinned }) }); await loadConversations(); }} onDelete={async (id) => { if (!window.confirm("¿Eliminar esta conversación? Las fuentes se conservarán.")) return; await jsonRequest(`/api/conversations/${id}`, { method: "DELETE" }); const remaining = await loadConversations(); if (id === activeConversationId) { if (remaining[0]) openConversation(remaining[0].id); else newChat(); } }} /> : null)}
           {!railOnly && !sidebarCollapsed && <button className="sidebar-resizer" onPointerDown={beginSidebarResize} aria-label="Cambiar ancho del panel izquierdo" title="Arrastra para cambiar el ancho" />}
         </div>
@@ -1527,6 +1517,7 @@ export function LuminaApp({ initialSurface = "home", initialConversationId = nul
       {addOpen && <AddVideoModal tags={data.tags} onClose={() => setAddOpen(false)} onAdded={async (id) => { setAddOpen(false); openVideo(id); await loadBootstrap(); }} />}
       {settingsOpen && <SettingsModal bootstrap={data} onClose={() => setSettingsOpen(false)} onSaved={() => void loadBootstrap()} />}
       {commandOpen && <CommandPalette data={data} onClose={() => setCommandOpen(false)} onOpenSource={openLibrarySource} onOpenCollection={openCollection} onOpenTag={(id) => { setActiveTagIds([id]); setLibraryScope("all"); setActiveCollection(null); setSelectedId(null); setSurface("home"); }} onAdd={() => setAddOpen(true)} onHome={goHome} onAsk={() => newChat()} onSettings={() => setSettingsOpen(true)} />}
+      {tidyTagsOpen && <TidyTagsPanel onClose={() => setTidyTagsOpen(false)} onApplied={async () => { await loadBootstrap(); }} />}
       {taxonomyMigrationOpen && <BulkTaggingModal videoIds={data.videos.map((video) => video.id)} videos={data.videos} tags={data.tags} models={data.models} replaceExisting onClose={() => setTaxonomyMigrationOpen(false)} onDone={async () => { await loadBootstrap(); }} />}
     </div>
   );

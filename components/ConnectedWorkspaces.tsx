@@ -616,18 +616,18 @@ function TagMorePanel({ tag, videos, onClose, onApplied }: { tag: { id: string; 
   </div>, document.body);
 }
 
-// «Ordenar bandeja»: la IA propone a qué espacio va cada cosa que aún no está en ninguno.
+// «Ordenar bandeja»: la IA propone a qué espacio va cada cosa suelta, y espacios nuevos cuando hacen falta.
 // Nada se mueve hasta que aceptas; puedes desmarcar lo que no te convenza.
 function OrganizePanel({ inbox, spaces, onClose, onApplied }: { inbox: AppVideo[]; spaces: SmartSpace[]; onClose: () => void; onApplied: () => Promise<void> }) {
-  const [plan, setPlan] = useState<{ loading: boolean; placements: Array<{ videoId: string; spaceId: string; reason: string }>; usedAI: boolean; error: string }>({ loading: true, placements: [], usedAI: false, error: "" });
+  const [plan, setPlan] = useState<{ loading: boolean; newSpaces: Array<{ id: string; name: string }>; placements: Array<{ videoId: string; spaceId: string; reason: string }>; usedAI: boolean; error: string }>({ loading: true, newSpaces: [], placements: [], usedAI: false, error: "" });
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  const [inboxIds] = useState(() => inbox.slice(0, 40).map((video) => video.id));
+  const [inboxIds] = useState(() => inbox.slice(0, 150).map((video) => video.id));
   useEffect(() => {
     let alive = true;
-    readJson<{ placements: Array<{ videoId: string; spaceId: string; reason: string }>; usedAI: boolean }>("/api/organize", { method: "POST", body: JSON.stringify({ videoIds: inboxIds }) })
-      .then((result) => { if (!alive) return; setPlan({ loading: false, placements: result.placements, usedAI: result.usedAI, error: "" }); setChosen(new Set(result.placements.map((item) => item.videoId))); })
-      .catch((cause) => { if (alive) setPlan({ loading: false, placements: [], usedAI: false, error: cause instanceof Error ? cause.message : "No se pudo armar el plan." }); });
+    readJson<{ newSpaces: Array<{ id: string; name: string }>; placements: Array<{ videoId: string; spaceId: string; reason: string }>; usedAI: boolean }>("/api/organize", { method: "POST", body: JSON.stringify({ videoIds: inboxIds }) })
+      .then((result) => { if (!alive) return; setPlan({ loading: false, newSpaces: result.newSpaces, placements: result.placements, usedAI: result.usedAI, error: "" }); setChosen(new Set(result.placements.map((item) => item.videoId))); })
+      .catch((cause) => { if (alive) setPlan({ loading: false, newSpaces: [], placements: [], usedAI: false, error: cause instanceof Error ? cause.message : "No se pudo armar el plan." }); });
     return () => { alive = false; };
   }, [inboxIds]);
   useEffect(() => {
@@ -636,14 +636,23 @@ function OrganizePanel({ inbox, spaces, onClose, onApplied }: { inbox: AppVideo[
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
   const byId = new Map(inbox.map((video) => [video.id, video]));
-  const groups = spaces.map((space) => ({ space, items: plan.placements.filter((item) => item.spaceId === space.id) })).filter((group) => group.items.length);
+  const groups = [...plan.newSpaces.map((space, index) => ({ ...space, color: FOLDER_COLORS[(spaces.length + index) % FOLDER_COLORS.length], fresh: true })), ...spaces.map((space) => ({ id: space.id, name: space.name, color: space.color, fresh: false }))]
+    .map((space) => ({ space, items: plan.placements.filter((item) => item.spaceId === space.id) })).filter((group) => group.items.length);
+  const rename = (id: string, name: string) => setPlan((current) => ({ ...current, newSpaces: current.newSpaces.map((space) => space.id === id ? { ...space, name } : space) }));
   const staying = inboxIds.length - plan.placements.length;
   const apply = async () => {
     setBusy(true);
     try {
       for (const group of groups) {
         const ids = group.items.map((item) => item.videoId).filter((id) => chosen.has(id));
-        if (ids.length) await readJson("/api/videos/bulk", { method: "POST", body: JSON.stringify({ videoIds: ids, action: "add_space", spaceId: group.space.id }) });
+        if (!ids.length) continue;
+        let spaceId = group.space.id;
+        if (group.space.fresh) {
+          spaceId = (await readJson<{ space: SmartSpace }>("/api/spaces", { method: "POST", body: JSON.stringify({ name: group.space.name, color: group.space.color }) })).space.id;
+          // Ya existe: si algo falla después, reintentar no lo crea dos veces.
+          setPlan((current) => ({ ...current, newSpaces: current.newSpaces.filter((space) => space.id !== group.space.id), placements: current.placements.map((item) => item.spaceId === group.space.id ? { ...item, spaceId } : item) }));
+        }
+        await readJson("/api/videos/bulk", { method: "POST", body: JSON.stringify({ videoIds: ids, action: "add_space", spaceId }) });
       }
       playSound("done");
       await onApplied();
@@ -659,7 +668,7 @@ function OrganizePanel({ inbox, spaces, onClose, onApplied }: { inbox: AppVideo[
         {plan.loading && <p className="lv-tagmore-empty"><LoaderCircle size={14} className="spin" /> Armando el plan…</p>}
         {!plan.loading && !groups.length && <p className="lv-tagmore-empty">{plan.error || "No encontré un espacio claro para nada de la bandeja. Todo se queda donde está."}</p>}
         {groups.map((group) => <section key={group.space.id} className="lv-organize-group">
-          <h3><i style={{ borderColor: group.space.color, background: group.space.color }} />{group.space.name}<small>{group.items.length}</small></h3>
+          <h3><i style={{ borderColor: group.space.color, background: group.space.color }} />{group.space.fresh ? <><input value={group.space.name} maxLength={60} aria-label="Nombre del espacio nuevo" onChange={(event) => rename(group.space.id, event.target.value)} /><em>Nuevo</em></> : group.space.name}<small>{group.items.length}</small></h3>
           {group.items.map((item) => { const video = byId.get(item.videoId); if (!video) return null; const on = chosen.has(item.videoId); const art = sourceArtwork(video);
             return <button key={item.videoId} className={on ? "on" : ""} aria-pressed={on} onClick={() => toggle(item.videoId)}>
               <span className="lv-tagmore-check">{on && <Check size={12} />}</span>
@@ -668,7 +677,7 @@ function OrganizePanel({ inbox, spaces, onClose, onApplied }: { inbox: AppVideo[
             </button>; })}
         </section>)}
       </div>
-      {!plan.loading && groups.length > 0 && <footer>{plan.error ? <small className="error">{plan.error}</small> : staying > 0 && <small>{staying} {staying === 1 ? "se queda" : "se quedan"} en la bandeja</small>}<button className="ghost" onClick={onClose}>Cancelar</button><button className="primary" disabled={busy || !chosen.size} onClick={() => void apply()}>{busy ? "Ordenando…" : `Aceptar (${chosen.size})`}</button></footer>}
+      {!plan.loading && groups.length > 0 && <footer>{plan.error ? <small className="error">{plan.error}</small> : staying > 0 && <small>{staying} {staying === 1 ? "se queda" : "se quedan"} en la bandeja</small>}<button className="ghost" onClick={onClose}>Cancelar</button><button className="primary" disabled={busy || !chosen.size || groups.some((group) => group.space.fresh && !group.space.name.trim())} onClick={() => void apply()}>{busy ? "Ordenando…" : `Aceptar (${chosen.size})`}</button></footer>}
     </div>
   </div>, document.body);
 }
@@ -1275,7 +1284,7 @@ export function KnowledgeHome({ focusTagIds = [], allVideos, onClearSpace, scope
           </div></>}
         </span>)}
         <button className="lv-folder-new" onClick={() => setNewFolderOpen(true)} title="Nuevo espacio" aria-label="Nuevo espacio"><Plus size={14} /></button>
-        {spaces.length > 0 && inbox.length > 0 && <button className="lv-organize-chip" onClick={() => setOrganizeOpen(true)} title="La IA propone a qué espacio va cada cosa que aún no está en ninguno"><WandSparkles size={13} /> Ordenar bandeja <small>{inbox.length}</small></button>}
+        {inbox.length > 0 && <button className="lv-organize-chip" onClick={() => setOrganizeOpen(true)} title="La IA propone a qué espacio va cada cosa suelta, y espacios nuevos si hacen falta"><WandSparkles size={13} /> Ordenar bandeja <small>{inbox.length}</small></button>}
         {folderSuggestion && <span className="lv-folder-suggest"><button onClick={() => void createSuggestedFolder(folderSuggestion.name)} title={`Crear el espacio «${folderSuggestion.name}»: se llena sola con todo lo etiquetado así`}><Sparkles size={13} /> {folderSuggestion.name} <small>{folderSuggestion.count}</small></button><button className="lv-folder-suggest-x" onClick={() => dismissSuggestion(folderSuggestion.name)} title="No sugerir este espacio" aria-label="No sugerir este espacio"><X size={12} /></button></span>}
       </div>}
       </div>
