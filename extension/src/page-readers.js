@@ -154,7 +154,7 @@
       photos,
       depth: 0,
       // Post largo cortado en la lista («Mostrar más»): el texto completo solo está en la página del post.
-      truncated: Boolean(own(article, '[data-testid="tweet-text-show-more-link"]').length || own(article, 'a[href*="/status/"], button, span[role="button"]').some((element) => /^(mostrar más|show more|ver más)$/i.test((element.innerText || "").trim()))),
+      truncated: Boolean(own(article, '[data-testid="tweet-text-show-more-link"]').length || own(article, 'a[href*="/status/"], button, span[role="button"]').some((element) => SHOW_MORE.test((element.innerText || "").trim()))),
     };
   }
 
@@ -194,27 +194,44 @@
   // Un anuncio entre las respuestas no es un comentario.
   const isAd = (article) => (article.innerText || "").split("\n").some((line) => /^(anuncio|promocionado|ad|promoted)$/i.test(line.trim()));
 
+  // Despliega los «Mostrar más» de un autor. Los que son enlaces no se tocan: sacarían de la página.
+  const SHOW_MORE = /^(mostrar más|show more|ver más)$/i;
+  async function expandPosts(documentRef, handle) {
+    const buttons = tweetArticles(documentRef).filter((article) => readTweetArticle(article)?.authorHandle === handle)
+      .flatMap((article) => own(article, '[data-testid="tweet-text-show-more-link"], button, span[role="button"]'))
+      .filter((element) => SHOW_MORE.test((element.innerText || "").trim()) && !element.closest("a"));
+    buttons.forEach((element) => element.click());
+    if (buttons.length) await new Promise((resolve) => setTimeout(resolve, 700));
+  }
+
   // «Con comentarios»: el post, su hilo y las respuestas de otros. X solo tiene en la página lo que está cerca de
   // la pantalla, así que se baja poco a poco juntando lo leído y al final se vuelve a donde estabas.
-  async function collectXConversation(documentRef, { maxReplies = 50, steps = 14 } = {}) {
+  async function collectXConversation(documentRef, { maxReplies = 50, steps = 14, threadOnly = false } = {}) {
     const id = (location.pathname.match(/status\/(\d+)/) || [])[1];
     if (!id) return null;
     const seen = new Map();
     const order = [];
     const read = () => tweetArticles(documentRef).filter((article) => !isAd(article)).map(readTweetArticle).filter(Boolean).forEach((item) => {
-      if (!item.externalId || seen.has(item.externalId)) return;
-      seen.set(item.externalId, item);
+      if (!item.externalId) return;
+      const before = seen.get(item.externalId);
+      if (!before || (before.truncated && !item.truncated)) seen.set(item.externalId, item);
+      if (before) return;
       order.push(item.externalId);
     });
     const startY = window.scrollY;
+    const handle = threadOnly ? tweetArticles(documentRef).map(readTweetArticle).find((item) => item?.externalId === id)?.authorHandle : "";
+    if (handle) await expandPosts(documentRef, handle);
     read();
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     for (let step = 0; step < steps; step += 1) {
       const startIndex = order.indexOf(id);
+      // Solo el hilo: en cuanto aparece otra persona, el hilo terminó.
+      if (threadOnly && startIndex >= 0 && order.slice(startIndex + 1).some((key) => seen.get(key).authorHandle !== seen.get(id).authorHandle)) break;
       if (startIndex >= 0 && order.length - startIndex - 1 >= maxReplies + 25) break;
       const before = document.documentElement.scrollHeight;
       window.scrollBy(0, Math.round(window.innerHeight * 0.85));
       await wait(700);
+      if (handle) await expandPosts(documentRef, handle);
       read();
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4 && document.documentElement.scrollHeight === before) break;
     }
@@ -228,6 +245,7 @@
     const thread = [main];
     let index = 0;
     while (index < after.length && after[index].authorHandle === main.authorHandle && thread.length < 25) thread.push(after[index++]);
+    if (threadOnly) return tweetPayload(thread, thread.length > 1 ? "x-thread" : "tweet");
     const replies = after.slice(index).filter((item) => item.text || item.previewUrl).slice(0, maxReplies).map((item) => ({ ...item, depth: 1 }));
     const payload = tweetPayload([...thread, ...replies], "x-thread");
     payload.description = thread.map((item) => item.text).join("\n\n").slice(0, 3_000);

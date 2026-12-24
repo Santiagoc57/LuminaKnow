@@ -34,7 +34,7 @@ The library uses SQLite on your Mac. Optional iCloud sync and AI requests can tr
 |---|---|
 | 📥 **Save almost anything** | YouTube videos, X tweets and threads, Reddit, Facebook, web pages, articles, images, galleries, PDFs, audio, notes and color palettes. |
 | 🧩 **Chrome and Firefox extension** | A button on every tweet and a discreet icon over images and videos. Saving opens a small window to change the title, pick tags and a space, and write a note. For web pages it takes a screenshot as the cover. |
-| 📱 **From your phone** | An app you install from the browser that appears in the *Share* menu. Read your library offline and use the chat. You can also send links through Telegram. |
+| 📱 **From your phone** | An app you install from the browser that appears in the *Share* menu. Read your library offline and use the chat. You can also send links through Telegram. X posts sent as a link are completed by the browser extension (full text and thread) while Firefox or Chrome is open on your Mac. |
 | ✨ **AI summaries** | Key ideas, titles that explain what each item is about, and a minute-by-minute summary of videos. |
 | 👁️ **Reads images on your Mac** | With Apple's on-device vision it recognizes text inside photos, objects and colors, locally. |
 | 🔎 **Search that understands** | Spoken dates ("yesterday", "in March"), types (`tipo:pdf`), colors, text inside images and moments inside videos. |

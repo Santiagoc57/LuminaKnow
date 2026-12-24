@@ -1,7 +1,7 @@
 if (typeof globalThis.LuminaShared === "undefined" && typeof importScripts === "function") importScripts("common.js");
 
 const extensionApi = globalThis.browser || globalThis.chrome;
-const DEFAULTS = { serverUrl: "http://localhost:3000", token: "", resurface: true, defaultMode: "process", floatingButtons: true, askNote: false, mutedSites: [] };
+const DEFAULTS = { serverUrl: "http://localhost:3000", token: "", resurface: true, defaultMode: "process", floatingButtons: true, askNote: false, mutedSites: [], completeX: true };
 
 async function settings() {
   const values = await extensionApi.storage.local.get(DEFAULTS);
@@ -208,6 +208,67 @@ async function completeTruncatedTweet(data) {
   finally { if (tab?.id) extensionApi.tabs.remove(tab.id).catch(() => {}); }
   return data;
 }
+
+// ---- Posts de X enviados desde el celular ----
+// Llegan como un simple enlace, con el texto cortado. Lúmina dice cuáles son y aquí se abren de fondo, de uno en uno,
+// con tu sesión: se leen y se cierran. Pocos por ronda, para no cargar a X.
+let completingX = false;
+async function completePhonePosts() {
+  if (completingX) return;
+  completingX = true;
+  try {
+    const config = await settings();
+    if (!config.token || !config.completeX) return;
+    // Sin request(): si Lúmina está cerrada no hay que avisar de nada ni pedir que se conecte.
+    const headers = { Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" };
+    const response = await fetch(`${config.serverUrl}/api/extension/x-complete`, { headers });
+    if (!response.ok) return;
+    const { posts = [] } = await response.json();
+    for (const post of posts) {
+      if (!/^https:\/\/(x|twitter)\.com\//.test(post.url)) continue;
+      const items = await readXPostInBackground(post.url);
+      if (!items) return; // no hay ventana donde abrirlo: otra vez será
+      // Partes del hilo que siguen cortadas: el texto entero solo está en su propia página.
+      for (const part of items.slice(1).filter((item) => item.truncated && /^https:\/\/(x|twitter)\.com\//.test(item.url)).slice(0, 8)) {
+        const whole = (await readXPostInBackground(part.url, false))?.[0];
+        if (whole?.externalId === part.externalId && whole.text.length >= part.text.length) part.text = whole.text;
+      }
+      for (const item of items) item.text = item.text.replace(/\s*(mostrar más|show more|ver más)$/i, "");
+      await fetch(`${config.serverUrl}/api/extension/x-complete`, { method: "POST", headers, body: JSON.stringify({ id: post.id, items }) });
+    }
+  } catch { /* Lúmina cerrada o sin conexión */ }
+  finally { completingX = false; }
+}
+
+async function readXPostInBackground(url, withThread = true) {
+  const id = (url.match(/status\/(\d+)/) || [])[1];
+  let tab = null;
+  try { tab = await extensionApi.tabs.create({ url, active: false }); } catch { return null; }
+  try {
+    await extensionApi.tabs.update(tab.id, { muted: true }).catch(() => {});
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const page = await readStructured(tab);
+      const post = page?.items?.find((item) => item.externalId === id);
+      if (!post || !(post.text || post.previewUrl)) continue;
+      if (!withThread) return [post];
+      // Las respuestas tardan un poco más, y ahí sigue el hilo. Si no hay ninguna, se sigue a los ocho segundos.
+      for (let wait = 0; wait < 16; wait += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const [count] = await extensionApi.scripting.executeScript({ target: { tabId: tab.id }, func: () => globalThis.LuminaPage.tweetArticles(document).length });
+        if (count?.result > 1) break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      const [read] = await extensionApi.scripting.executeScript({ target: { tabId: tab.id }, func: () => globalThis.LuminaPage.collectXConversation(document, { threadOnly: true, steps: 8 }) });
+      return read?.result?.items || page.items.slice(0, 1);
+    }
+    return [];
+  } catch { return []; }
+  finally { extensionApi.tabs.remove(tab.id).catch(() => {}); }
+}
+
+extensionApi.alarms.create("lumina-complete-x", { delayInMinutes: 1, periodInMinutes: 3 });
+extensionApi.alarms.onAlarm.addListener((alarm) => { if (alarm.name === "lumina-complete-x") void completePhonePosts(); });
 
 async function captureStructured(data, options = {}) {
   data = await completeTruncatedTweet(data);

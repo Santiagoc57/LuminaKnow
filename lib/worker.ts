@@ -148,6 +148,8 @@ async function analyze(videoId: string, cues: TranscriptCue[], metadata: { title
 
 async function runXMetadataJob(jobId: string, videoId: string) {
   const db = getDb();
+  // Ya se leyó entero desde el navegador: volver a pedirlo a X traería otra vez el texto cortado.
+  if (db.prepare("SELECT 1 FROM source_items WHERE video_id = ? AND ordinal = 0 AND text <> '' AND json_valid(metadata_json) AND (json_extract(metadata_json, '$.completed') = 1 OR json_extract(metadata_json, '$.kind') = 'post')").get(videoId)) return runLocalItemsJob(jobId, videoId);
   const video = db.prepare("SELECT url, thumbnail_url AS thumbnailUrl FROM videos WHERE id = ?").get(videoId) as { url: string; thumbnailUrl: string } | undefined;
   if (!video) return;
   updateJob(jobId, "running");

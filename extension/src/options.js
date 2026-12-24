@@ -1,5 +1,5 @@
 const extensionBrowser = globalThis.browser || globalThis.chrome;
-const defaults = { serverUrl: "http://localhost:3000", token: "", resurface: true, defaultMode: "process", floatingButtons: true, askNote: false, mutedSites: [] };
+const defaults = { serverUrl: "http://localhost:3000", token: "", resurface: true, defaultMode: "process", floatingButtons: true, askNote: false, mutedSites: [], completeX: true };
 const field = (id) => document.getElementById(id);
 
 async function load() {
@@ -10,12 +10,13 @@ async function load() {
   field("analyze").checked = config.defaultMode !== "save";
   field("floating").checked = config.floatingButtons !== false;
   field("ask-note").checked = Boolean(config.askNote);
+  field("complete-x").checked = config.completeX !== false;
   field("muted").hidden = !config.mutedSites.length;
   field("muted").querySelector("small").textContent = `Sin avisos en: ${config.mutedSites.join(", ")}.`;
 }
 
 async function save() {
-  const config = { serverUrl: field("server").value.trim().replace(/\/$/, "") || defaults.serverUrl, token: field("token").value.trim(), resurface: field("resurface").checked, defaultMode: field("analyze").checked ? "process" : "save", floatingButtons: field("floating").checked, askNote: field("ask-note").checked };
+  const config = { serverUrl: field("server").value.trim().replace(/\/$/, "") || defaults.serverUrl, token: field("token").value.trim(), resurface: field("resurface").checked, defaultMode: field("analyze").checked ? "process" : "save", floatingButtons: field("floating").checked, askNote: field("ask-note").checked, completeX: field("complete-x").checked };
   await extensionBrowser.storage.local.set(config);
   return config;
 }
