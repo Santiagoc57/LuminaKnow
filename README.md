@@ -39,6 +39,8 @@ The library uses SQLite on your Mac. Optional iCloud sync and AI requests can tr
 | 👁️ **Reads images on your Mac** | With Apple's on-device vision it recognizes text inside photos, objects and colors, locally. |
 | 🔎 **Search that understands** | Spoken dates ("yesterday", "in March"), types (`tipo:pdf`), colors, text inside images and moments inside videos. |
 | 🗂️ **Smart spaces** | Boards that fill themselves from rules, like "everything about web design". Each space has its own chat and can be seen as a document or a timeline. |
+| 🎯 **Active projects** | Give a space a one-line goal. LUMINA suggests what could help, from what you already saved and from anything new; nothing goes in until you accept it. Claude and ChatGPT can read the project and leave their ideas there as notes. |
+| 🔔 **"You already saved this"** | While you browse, a small tab on the edge of the page tells you what you already saved on the topic. The comparison happens on your Mac, and you can mute it per site. |
 | 💬 **Chat with your library** | Ask everything, one space or one single source. Answers always cite where they come from. |
 | 🖍️ **Highlights and clips** | Highlight sentences and add notes; when you visit that page again, they show up highlighted. |
 | 🧹 **Smart cleanup** | Suggests what to keep and what to forget, merges duplicate tags and improves titles. |

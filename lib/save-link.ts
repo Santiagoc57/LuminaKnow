@@ -7,6 +7,7 @@ import type { SourceType } from "./types";
 import { makeId, parseSourceUrl } from "./utils";
 import { extractWebArticle, type ExtractedWebSection } from "./web-article";
 import { scheduleJob } from "./worker";
+import { completeXMediaSoon } from "./x-media";
 import { extractXPost } from "./x-post";
 
 type BookmarkMetadata = { title: string; channel: string; thumbnailUrl: string; faviconUrl?: string; avatarUrl?: string; authorHandle?: string; siteName?: string; description?: string; publishedAt?: string; sourceLanguage?: string; sourceKind?: "substack" | "web" | "product" | "movie"; sections?: ExtractedWebSection[] };
@@ -120,5 +121,7 @@ export async function saveLink({ url, mode, title, tagIds, profileId }: { url: s
   assignEarlyTags(id, tagIds);
   refreshVideoSearch(id);
   if (jobId) scheduleJob(jobId, id, jobKind);
+  // Guardar responde al momento; la imagen del post llega unos segundos después.
+  else if (parsed.sourceType === "x") completeXMediaSoon();
   return { id, duplicate: false };
 }

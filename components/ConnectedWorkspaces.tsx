@@ -51,6 +51,9 @@ import {
   FileText,
   Hash,
   Circle,
+  Target,
+  Image as ImageIcon,
+  Type,
 } from "lucide-react";
 import type { AppVideo, AvailableModel, ChatScopeType, ChatSourceSelection, GraphEdgeData, GraphNodeData, LibraryCollection, LibraryTag, SmartSpace } from "@/lib/types";
 import { formatTimestamp, titleCaseTag } from "@/lib/utils";
@@ -59,6 +62,7 @@ import { quotedText } from "@/lib/note-text";
 import { playSound } from "@/lib/sounds";
 import { KnowledgeGraphCanvas } from "./KnowledgeGraphCanvas";
 import { UnifiedChatWorkspace } from "./UnifiedChat";
+import { ProjectPanel } from "./ProjectPanel";
 import { MosaicGrid, ReaderSplit, SaveSpaceModal, ShelfRow, sourceArtwork, spaceVideos, useDictation, type BoardSaver } from "./DiscoverViews";
 
 type Collection = LibraryCollection;
@@ -749,6 +753,7 @@ export function KnowledgeHome({ focusTagIds = [], allVideos, onClearSpace, scope
   const [dismissedSuggestions, setDismissedSuggestions] = useState<string[]>(() => { try { return JSON.parse(window.localStorage.getItem("lumina-folder-suggestions-dismissed") || "[]"); } catch { return []; } });
   const [savingSpace, setSavingSpace] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [projectEditing, setProjectEditing] = useState<string | null>(null);
   const [folderMenuId, setFolderMenuId] = useState<string | null>(null);
   const [dropFolderId, setDropFolderId] = useState<string | null>(null);
   const editFolder = async (folder: SmartSpace, field: "name" | "query") => {
@@ -1271,12 +1276,13 @@ export function KnowledgeHome({ focusTagIds = [], allVideos, onClearSpace, scope
           onDragOver={(event) => { if (!event.dataTransfer.types.includes("application/x-lumina-source")) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDropFolderId(space.id); }}
           onDragLeave={() => setDropFolderId((current) => current === space.id ? null : current)}
           onDrop={(event) => { event.preventDefault(); setDropFolderId(null); const videoId = event.dataTransfer.getData("application/x-lumina-source"); if (videoId) void readJson(`/api/spaces/${space.id}/items/${videoId}`, { method: "PUT" }).then(onRefresh); }}>
-          <i style={{ borderColor: space.color, background: activeSpace?.id === space.id ? space.color : undefined }} />{space.name}{space.query && <em className="lv-rule-mark">✦</em>}</button>
+          <i style={{ borderColor: space.color, background: activeSpace?.id === space.id ? space.color : undefined }} />{space.name}{space.projectStatus === "active" && <Target size={12} className="lv-project-mark" aria-label="Proyecto activo" />}{Boolean(space.waiting) && <small className="lv-project-waiting" title={`${space.waiting} por revisar`}>{space.waiting}</small>}{space.query && <em className="lv-rule-mark">✦</em>}</button>
           <button className="lv-folder-edit" onClick={() => setFolderMenuId((current) => current === space.id ? null : space.id)} aria-label={`Editar el espacio ${space.name}`} title="Editar espacio"><Pencil size={12} /></button>
           {folderMenuId === space.id && <><div className="rail-popover-scrim" onMouseDown={() => setFolderMenuId(null)} /><div className="lv-folder-menu" role="menu">
             <div className="lv-folder-colors" aria-label="Cambiar color">{FOLDER_COLORS.map((color) => <button key={color} role="menuitemradio" aria-checked={color === space.color} className={color === space.color ? "active" : ""} style={{ background: color }} aria-label={`Color ${color}`} onClick={() => void readJson(`/api/spaces/${space.id}`, { method: "PATCH", body: JSON.stringify({ color }) }).then(onRefresh)} />)}</div>
             <button role="menuitem" onClick={() => { setFolderMenuId(null); void editFolder(space, "name"); }}><Pencil size={14} /> Cambiar nombre</button>
             <button role="menuitem" onClick={() => { setFolderMenuId(null); void editFolder(space, "query"); }}><Sparkles size={14} /> {space.query ? "Cambiar la regla" : "Añadir una regla"}</button>
+            <button role="menuitem" onClick={() => { setFolderMenuId(null); if (space.projectStatus) { void readJson(`/api/spaces/${space.id}/project`, { method: "POST", body: JSON.stringify({ action: "remove" }) }).then(onRefresh); return; } setProjectEditing(space.id); if (activeSpace?.id !== space.id) onOpenSpace?.(space.id); }}><Target size={14} /> {space.projectStatus ? "Dejar de ser proyecto" : "Convertir en proyecto"}</button>
             <button role="menuitem" onClick={() => { setFolderMenuId(null); setDocSpace({ id: space.id, name: space.name }); }}><FileText size={14} /> Crear documento</button>
             <button role="menuitem" onClick={() => { setFolderMenuId(null); setShareSpace({ id: space.id, name: space.name }); }}><Link2 size={14} /> Compartir enlace</button>
             <button role="menuitem" onClick={() => { setFolderMenuId(null); setTimeline({ title: space.name, videos: spaceVideos(space, videos, tags) }); }}><CalendarRange size={14} /> Línea de tiempo</button>
@@ -1302,6 +1308,7 @@ export function KnowledgeHome({ focusTagIds = [], allVideos, onClearSpace, scope
         </a>)}</div></section>}
         {!vibe && !activeSpace && !deferredQuery.trim() && shownView !== "reader" && <ShelfRow videos={shelf} onOpen={(id) => onPreview ? onPreview(id) : onOpenVideo(id)} onChanged={onRefresh} />}
         {focusTag && !vibe && <div className="lv-tagmore-bar"><button onClick={() => setTagMoreOpen(true)} title="Busca en tu biblioteca otras cosas a las que les queda esta etiqueta"><Sparkles size={13} /> Buscar más para #{focusTag.name}</button></div>}
+        {activeSpace && !vibe && !deferredQuery.trim() && <ProjectPanel key={activeSpace.id} space={activeSpace} videos={allVideos ?? videos} notes={videos.filter((video) => video.sourceType === "note")} editing={projectEditing === activeSpace.id} onEditing={(on) => setProjectEditing(on ? activeSpace.id : null)} onOpen={(id) => onPreview ? onPreview(id) : onOpenVideo(id)} onChanged={onRefresh} />}
         {organizeOpen && <OrganizePanel inbox={inbox} spaces={spaces} onClose={() => setOrganizeOpen(false)} onApplied={onRefresh} />}
         {tagMoreOpen && focusTag && <TagMorePanel tag={focusTag} videos={allVideos ?? videos} onClose={() => setTagMoreOpen(false)} onApplied={onRefresh} />}
         {vibe ? <div className="lv-space-heading lv-vibe-heading">{vibe.artwork && <img src={vibe.artwork} alt="" referrerPolicy="no-referrer" />}<div><h1>{vibe.kind === "meaning" ? "Parecidos" : "Misma vibra"}</h1><small>{vibe.kind === "meaning" ? "Sobre lo mismo que" : "Con un aspecto parecido a"}: {vibe.title}</small></div><button onClick={onClearVibe} title={vibe.kind === "meaning" ? "Salir de Parecidos" : "Salir de Misma vibra"} aria-label="Salir"><X size={15} /></button></div> : null}
@@ -1357,6 +1364,7 @@ export function KnowledgeHome({ focusTagIds = [], allVideos, onClearSpace, scope
       onDelete={() => void bulkAction("delete")}
       onAi={() => setTaggingOpen(true)}
       onProcess={() => void bulkAction("process")}
+      onCardDisplay={videos.some((video) => selection.has(video.id) && (video.sourceType === "x" || video.sourceType === "reddit")) ? (cardDisplay) => void bulkAction("card_display", { cardDisplay }) : undefined}
       onRelate={onRelateSources && selectedIds.length >= 2 ? () => { const ids = selectedIds; setSelectedIds([]); onRelateSources(ids); } : undefined}
       onCancel={() => setSelectedIds([])} />}
     {shareSpace && <ShareSpaceModal spaceId={shareSpace.id} spaceName={shareSpace.name} onClose={() => setShareSpace(null)} />}
@@ -1600,14 +1608,15 @@ export function GraphWorkspace({ onOpenVideo, focusVideoId, collections = [], ta
 }
 
 // Barra de selección como la de mymind: arriba, discreta y con lo esencial. Lo demás, en «Más».
-function SelectionBar({ count, tags, selectedTags, onRemoveTags, freeTags, onTagName, spaces, collections, busy, error, onTag, onSpace, onCollection, onNewSpace, onArchive, onDelete, onAi, onProcess, onRelate, onCancel }: {
+function SelectionBar({ count, tags, selectedTags, onRemoveTags, freeTags, onTagName, spaces, collections, busy, error, onTag, onSpace, onCollection, onNewSpace, onArchive, onDelete, onAi, onProcess, onCardDisplay, onRelate, onCancel }: {
+  onCardDisplay?: (display: "image" | "text") => void;
   count: number; tags: LibraryTag[]; spaces: SmartSpace[];
   selectedTags: Array<{ id: string; name: string; count: number }>; onRemoveTags: (ids: string[]) => void;
   freeTags: Array<{ id: string; name: string }>; onTagName: (name: string) => void; collections: Collection[]; busy: boolean; error: string;
   onTag: (id: string) => void; onSpace: (id: string) => void; onCollection: (id: string) => void; onNewSpace: () => void;
   onArchive: () => void; onDelete: () => void; onAi: () => void; onProcess: () => void; onRelate?: () => void; onCancel: () => void;
 }) {
-  const [open, setOpen] = useState<"tags" | "untag" | "space" | "more" | null>(null);
+  const [open, setOpen] = useState<"tags" | "untag" | "space" | "card" | "more" | null>(null);
   const [filter, setFilter] = useState("");
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") { if (open) setOpen(null); else onCancel(); } };
@@ -1615,7 +1624,7 @@ function SelectionBar({ count, tags, selectedTags, onRemoveTags, freeTags, onTag
     return () => window.removeEventListener("keydown", key);
   }, [open, onCancel]);
   const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
-  const toggle = (menu: "tags" | "untag" | "space" | "more") => { setFilter(""); setOpen((current) => current === menu ? null : menu); };
+  const toggle = (menu: "tags" | "untag" | "space" | "card" | "more") => { setFilter(""); setOpen((current) => current === menu ? null : menu); };
   const pick = (action: () => void) => { setOpen(null); action(); };
   // Catálogo + tus etiquetas libres; si escribes una que no existe, se ofrece crearla.
   const allTags = [...tags.map((tag) => ({ id: tag.id, name: tag.name, color: tag.color })), ...freeTags.filter((free) => !tags.some((tag) => fold(tag.name) === fold(free.name))).map((free) => ({ id: free.id, name: free.name, color: "#c9c2b8" }))];
@@ -1656,6 +1665,13 @@ function SelectionBar({ count, tags, selectedTags, onRemoveTags, freeTags, onTag
           </div>
         </div>}
       </div>
+      {onCardDisplay && <div className="lv-selection-anchor">
+        <button disabled={busy} onClick={() => toggle("card")} aria-expanded={open === "card"} title="Qué muestran las tarjetas de X y Reddit"><ImageIcon size={15} /> Imagen o texto</button>
+        {open === "card" && <div className="lv-selection-menu compact"><div>
+          <button onClick={() => pick(() => onCardDisplay("image"))}><ImageIcon size={14} /> Mostrar la imagen</button>
+          <button onClick={() => pick(() => onCardDisplay("text"))}><Type size={14} /> Mostrar el texto</button>
+        </div></div>}
+      </div>}
       {onRelate && <button className="relate" disabled={busy} onClick={onRelate} title="Abre el chat y le pide a la IA que explique qué conecta lo que elegiste"><Sparkles size={15} /> Relacionar con IA</button>}
       <button className="danger" disabled={busy} onClick={onDelete} title="Eliminar definitivamente (te pide confirmación)"><span className="lv-selection-trash"><Trash2 size={12} /></span> Eliminar</button>
       <div className="lv-selection-anchor">

@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import { z } from "zod";
 import { getVideo } from "./data";
-import { getDb, refreshVideoSearch } from "./db";
+import { getDb } from "./db";
 import { mediaPathFromUrl } from "./media";
-import { syncVideoMemberships } from "./knowledge";
 import { mobileLibrary, type MobileItem } from "./mobile-library";
 import { createNote } from "./notes";
 import { relatedSources } from "./related";
@@ -11,7 +10,8 @@ import { saveLink } from "./save-link";
 import { rankUnits } from "./scoped-chat";
 import { similarByMeaning } from "./semantic-search";
 import { normalizeText } from "./smart-query";
-import { addSpaceItem, createSmartSpace } from "./spaces";
+import { getProject, putInSpace } from "./projects";
+import { createSmartSpace, listSmartSpaces } from "./spaces";
 
 // Lo que Claude y ChatGPT pueden hacer con LUMINA: buscar, leer, mirar imágenes, ver temas y novedades, y añadir
 // (una nota, un enlace, algo a un espacio). Nada de aquí borra, saca de un espacio ni reescribe lo guardado.
@@ -28,7 +28,8 @@ export const claudeCall = z.discriminatedUnion("tool", [
   z.object({ tool: z.literal("lumina_related"), args: z.object({ id: z.string().min(1).max(80), limit: z.number().int().min(1).max(20).default(8) }) }),
   z.object({ tool: z.literal("lumina_save_link"), args: z.object({ url: z.string().trim().url().max(2_000), space: z.string().trim().max(60).default("") }) }),
   z.object({ tool: z.literal("lumina_add_to_space"), args: z.object({ ids: z.array(z.string().min(1).max(80)).min(1).max(50), space: z.string().trim().min(1).max(60), create: z.boolean().default(false) }) }),
-  z.object({ tool: z.literal("lumina_save_note"), args: z.object({ text: z.string().trim().min(1).max(20_000) }) }),
+  z.object({ tool: z.literal("lumina_save_note"), args: z.object({ text: z.string().trim().min(1).max(20_000), space: z.string().trim().max(60).default("") }) }),
+  z.object({ tool: z.literal("lumina_project"), args: z.object({ name: z.string().trim().max(60).default("") }) }),
 ]);
 
 export type ClaudeReply = { text: string; image?: { data: string; mimeType: string }; error?: boolean };
@@ -151,11 +152,6 @@ async function related(args: { id: string; limit: number }): Promise<ClaudeReply
   return { text: `${DATA_NOTICE}\nParecidos a «${byId.get(args.id)!.title}»:\n\n${found.map(([id, reason], index) => line(byId.get(id)!, index, folders, reason)).join("\n\n")}` };
 }
 
-function putInSpace(spaceId: string, ids: string[]) {
-  const back = getDb().prepare("DELETE FROM collection_exclusions WHERE video_id = ? AND collection_id = ?");
-  for (const id of ids) { addSpaceItem(spaceId, id); back.run(id, spaceId); syncVideoMemberships(id); refreshVideoSearch(id); }
-}
-
 function addToSpace(args: { ids: string[]; space: string; create: boolean }): ClaudeReply {
   const { items, folders } = mobileLibrary();
   const known = new Set(items.map((item) => item.id));
@@ -184,10 +180,32 @@ async function saveUrl(args: { url: string; space: string }): Promise<ClaudeRepl
 
 const firstProfile = () => (getDb().prepare("SELECT id FROM profiles ORDER BY created_at LIMIT 1").get() as { id: string } | undefined)?.id;
 
-function saveNote(args: { text: string }): ClaudeReply {
+// Un proyecto entero de una vez: de qué va, lo reunido y las notas. Sin nombre, la lista de proyectos activos.
+function project(args: { name: string }): ClaudeReply {
+  const active = listSmartSpaces().filter((space) => space.projectStatus === "active");
+  const names = active.map((space) => `- ${space.name}: ${space.goal}`).join("\n");
+  if (!args.name) return { text: active.length ? `Proyectos activos:\n${names}` : "No hay proyectos activos. La persona los marca en LUMINA, en el lápiz de un espacio." };
+  const { items, folders } = mobileLibrary();
+  const folder = folders.find((entry) => same(entry.name, args.name));
+  if (!folder) return noSpace(args.name, folders);
+  const info = getProject(folder.id);
+  const inside = items.filter((item) => item.folderIds.includes(folder.id));
+  const notes = inside.filter((item) => item.type === "note" && item.note);
+  const rest = inside.filter((item) => !notes.includes(item));
+  return { text: [DATA_NOTICE, `# ${folder.name}${info?.status === "active" ? " (proyecto activo)" : info?.status === "done" ? " (proyecto terminado)" : ""}`, info?.goal ? `De qué va: ${info.goal}` : "",
+    rest.length ? `\n## Reunido (${rest.length})\n${rest.slice(0, 40).map((item, index) => line(item, index, folders)).join("\n\n")}` : "\nTodavía no hay nada reunido.",
+    notes.length ? `\n## Notas (${notes.length})\n${notes.slice(0, 12).map((item) => `### ${item.title} (id: ${item.id})\n${cut(item.note!.content, 1_500)}`).join("\n\n")}` : ""].filter(Boolean).join("\n") };
+}
+
+function saveNote(args: { text: string; space: string }): ClaudeReply {
   const profileId = firstProfile();
   if (!profileId) return fail("LUMINA todavía no tiene un perfil.");
-  return { text: `Nota guardada en LUMINA (id: ${createNote({ content: args.text, profileId }).id}).` };
+  const { folders } = mobileLibrary();
+  const folder = args.space ? folders.find((entry) => same(entry.name, args.space)) : undefined;
+  if (args.space && !folder) return noSpace(args.space, folders);
+  const { id } = createNote({ content: args.text, profileId });
+  if (folder) putInSpace(folder.id, [id]);
+  return { text: `Nota guardada en LUMINA (id: ${id})${folder ? `, en «${folder.name}»` : ""}.` };
 }
 
 export async function runClaudeTool(call: z.infer<typeof claudeCall>): Promise<ClaudeReply> {
@@ -200,6 +218,7 @@ export async function runClaudeTool(call: z.infer<typeof claudeCall>): Promise<C
     case "lumina_related": return related(call.args);
     case "lumina_save_link": return saveUrl(call.args);
     case "lumina_add_to_space": return addToSpace(call.args);
+    case "lumina_project": return project(call.args);
     case "lumina_save_note": return saveNote(call.args);
   }
 }

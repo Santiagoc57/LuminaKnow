@@ -55,6 +55,7 @@ export function libraryFingerprint() {
     one("SELECT COUNT(*), MAX(created_at) FROM tags"),
     one("SELECT COUNT(*), MAX(updated_at), SUM(LENGTH(query)) FROM collections"),
     one("SELECT COUNT(*) FROM video_collections"),
+    one("SELECT COUNT(*), SUM(state = 'rejected'), SUM(state = 'new') FROM project_suggestions"),
     one("SELECT COUNT(*), MAX(created_at) FROM messages"),
   ].join("|");
 }

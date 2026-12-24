@@ -1,3 +1,4 @@
+import { statfsSync } from "node:fs";
 import { downloadTikTokVideo, downloadXVideo, X_VIDEO_THUMB } from "./transcript";
 import { localClip } from "./clip-format";
 import { prefersAIHeadline } from "./headline";
@@ -9,6 +10,8 @@ import { maybeCreateDailyBackup } from "./backup";
 import { averageEmbeddings, syncRetrievalUnit, syncVideoKnowledge } from "./knowledge";
 import type { SourceType, TranscriptCue } from "./types";
 import { extractXPost } from "./x-post";
+import { findXMedia } from "./x-media";
+import { checkProjectsSoon } from "./projects";
 import { extractRedditPost } from "./reddit-post";
 import { syncAiFreeTags } from "./free-tags";
 import { decideCatalogTags } from "./tag-decisions";
@@ -140,19 +143,21 @@ async function analyze(videoId: string, cues: TranscriptCue[], metadata: { title
   syncVideoKnowledge({ videoId, summary, tags: tagNames, entities, relations, videoEmbedding: averageEmbeddings(embeddings), embeddingModel: embeddings.some(Boolean) ? embeddingModel : "" });
   updateVideo(videoId, "ready", { summary_json: JSON.stringify(summary), error: "", ready_at: new Date().toISOString() });
   refreshVideoSearch(videoId);
+  checkProjectsSoon();
 }
 
 async function runXMetadataJob(jobId: string, videoId: string) {
   const db = getDb();
-  const video = db.prepare("SELECT url FROM videos WHERE id = ?").get(videoId) as { url: string } | undefined;
+  const video = db.prepare("SELECT url, thumbnail_url AS thumbnailUrl FROM videos WHERE id = ?").get(videoId) as { url: string; thumbnailUrl: string } | undefined;
   if (!video) return;
   updateJob(jobId, "running");
   updateVideo(videoId, "extracting", { error: "" });
   const post = await extractXPost(video.url);
+  if (post.hasMedia) Object.assign(post, await findXMedia(post.url));
   updateVideo(videoId, "indexing", {
     title: post.title,
     channel: post.channel,
-    thumbnail_url: post.previewUrl,
+    thumbnail_url: post.previewUrl || video.thumbnailUrl,
     description: post.description,
     source_published_at: post.publishedAt,
     transcript_source: "x-oembed",
@@ -162,7 +167,8 @@ async function runXMetadataJob(jobId: string, videoId: string) {
     VALUES(?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(video_id, ordinal) DO UPDATE SET url = excluded.url, author_name = excluded.author_name,
       author_handle = excluded.author_handle, text = excluded.text, published_at = excluded.published_at,
-      preview_url = excluded.preview_url
+      preview_url = CASE WHEN excluded.preview_url <> '' THEN excluded.preview_url ELSE preview_url END,
+      metadata_json = CASE WHEN json_extract(excluded.metadata_json, '$.avatarUrl') <> '' AND json_valid(metadata_json) THEN json_set(metadata_json, '$.avatarUrl', json_extract(excluded.metadata_json, '$.avatarUrl')) ELSE metadata_json END
   `).run(makeId("item"), videoId, post.postId, post.url, post.channel, post.authorHandle, post.description, post.publishedAt, post.previewUrl, JSON.stringify({ avatarUrl: post.avatarUrl }), new Date().toISOString());
   queueXVideos(videoId);
   await analyze(videoId, [{ startSeconds: 0, endSeconds: 0, text: post.description }], post, "x");
@@ -200,7 +206,14 @@ async function runRedditThreadJob(jobId: string, videoId: string) {
 
 // Analiza lo que la extensión ya leyó en la página (hilo de X, publicación o comentario de Reddit) sin volver a descargarlo.
 // Posts de X con video: se baja una copia en segundo plano para verlo en el detalle (si falla, queda «Ver en X»).
+// Con el disco casi lleno no se guarda copia: el video se baja al darle ▶.
+const MIN_FREE_BYTES = 5 * 1024 ** 3;
+function roomForVideos() {
+  try { const disk = statfsSync(process.cwd()); return disk.bavail * disk.bsize > MIN_FREE_BYTES; } catch { return true; }
+}
+
 function queueXVideos(videoId: string) {
+  if (!roomForVideos()) return;
   const rows = getDb().prepare("SELECT url, preview_url AS previewUrl FROM source_items WHERE video_id = ? ORDER BY ordinal LIMIT 12").all(videoId) as Array<{ url: string; previewUrl: string }>;
   for (const row of rows) if (row.url && X_VIDEO_THUMB.test(row.previewUrl || "")) void downloadXVideo(row.url).catch(() => null);
 }

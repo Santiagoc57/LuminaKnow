@@ -3549,3 +3549,44 @@ html:root[data-theme="dark"] .lv-tagmore > footer button.primary { background: v
   .answer-source-text { flex: 1; padding: 12px 14px 13px; align-content: center; gap: 4px; }
   .answer-source-original { top: 7px; right: auto; left: 7px; }
 }
+
+/* Proyecto activo: cabecera del espacio con su objetivo y lo que LUMINA propone */
+.lv-project { margin: 0 0 20px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: #fff; font-size: 13.5px; }
+.lv-project header { display: flex; align-items: center; gap: 10px; }
+.lv-project header > svg, .lv-project > label svg { flex: none; color: var(--accent); }
+.lv-project header p { flex: 1; min-width: 0; margin: 0; color: var(--muted); }
+.lv-project header strong { margin-right: 6px; color: var(--ink); font-weight: 650; }
+.lv-project button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 13px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--ink); font-size: 12.5px; cursor: pointer; }
+.lv-project button:hover { border-color: var(--accent); }
+.lv-project button:disabled { opacity: .5; cursor: default; }
+.lv-project button.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+.lv-project button.icon { width: 32px; padding: 0; border-color: transparent; color: var(--muted); }
+.lv-project > label { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 650; }
+.lv-project-form { display: flex; gap: 8px; }
+.lv-project-form input { flex: 1; min-width: 0; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--ink); font-size: 13.5px; }
+.lv-project-form button { min-height: 36px; }
+.lv-project h3 { display: flex; align-items: center; gap: 7px; margin: 14px 0 4px; font-size: 12.5px; font-weight: 650; }
+.lv-project h3 small { color: var(--muted); font-weight: 500; }
+.lv-project h3 button { min-height: 26px; margin-left: auto; }
+.lv-project .empty { display: flex; align-items: center; gap: 7px; margin: 6px 0 2px; color: var(--muted); }
+.lv-project .error { margin: 10px 0 0; color: #b3261e; }
+.lv-project-row { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--soft-line); }
+.lv-project-row button:not(.open) { width: 32px; padding: 0; flex: none; }
+.lv-project-row button.yes { color: var(--accent); }
+.lv-project-row button.open { flex: 1; min-width: 0; justify-content: flex-start; gap: 11px; padding: 0; border: 0; border-radius: 8px; text-align: left; }
+.lv-project-row .open span { flex: none; width: 52px; height: 38px; border-radius: 7px; overflow: hidden; background: var(--soft-line); }
+.lv-project-row .open img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lv-project-row .open b { min-width: 0; font-weight: 550; font-size: 13.5px; line-height: 1.35; }
+.lv-project-row .open small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.lv-project .more { margin-top: 8px; }
+.lv-project-notes > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.lv-project-notes > div button { max-width: 260px; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-project-notes svg { flex: none; }
+.lv-project-mark { margin-left: 5px; color: var(--accent); vertical-align: -1px; }
+.lv-project-waiting { margin-left: 5px; padding: 0 6px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 11px; }
+@media (max-width: 720px) { .lv-project-form { flex-wrap: wrap; } .lv-project-form input { flex-basis: 100%; } }
+
+/* La barra de selección pasa a dos líneas cuando no cabe; si se recortara, sus menús no se verían. */
+.lv-selection-bar { width: max-content; height: auto; min-height: 52px; padding: 8px 8px 8px 18px; overflow: visible; }
+.lv-selection-bar .lv-selection-actions { flex-wrap: wrap; justify-content: flex-start; }
+@media (max-width: 920px) { .lv-selection-bar { overflow: visible; max-width: calc(100vw - 12px); } }

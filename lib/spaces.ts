@@ -42,7 +42,7 @@ export function ensureFolderRules(db = getDb()) {
 export function listSmartSpaces(): SmartSpace[] {
   const db = getDb();
   ensureFolderRules(db);
-  const folders = db.prepare("SELECT id, name, color, query, created_at AS createdAt FROM collections ORDER BY sort_order, name").all() as Array<Omit<SmartSpace, "itemIds">>;
+  const folders = db.prepare("SELECT id, name, color, query, created_at AS createdAt, goal, project_status AS projectStatus, CASE WHEN project_status = 'active' THEN (SELECT COUNT(*) FROM project_suggestions s JOIN videos v ON v.id = s.video_id WHERE s.collection_id = collections.id AND s.state = 'new' AND v.archived_at IS NULL) ELSE 0 END AS waiting FROM collections ORDER BY sort_order, name").all() as Array<Omit<SmartSpace, "itemIds">>;
   const items = db.prepare("SELECT collection_id AS folderId, video_id AS videoId FROM video_collections").all() as Array<{ folderId: string; videoId: string }>;
   const excluded = db.prepare("SELECT collection_id AS folderId, video_id AS videoId FROM collection_exclusions").all() as Array<{ folderId: string; videoId: string }>;
   return folders.map((folder) => ({ ...folder, itemIds: items.filter((item) => item.folderId === folder.id).map((item) => item.videoId), excludedIds: excluded.filter((item) => item.folderId === folder.id).map((item) => item.videoId) }));

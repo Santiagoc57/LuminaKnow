@@ -35,6 +35,8 @@ La biblioteca usa SQLite en tu Mac. La sincronización opcional con iCloud y las
 | 👁️ **Lee imágenes en tu Mac** | Con la visión de Apple reconoce el texto dentro de las fotos, los objetos y los colores, en el dispositivo. |
 | 🔎 **Buscador que entiende** | Fechas habladas («ayer», «en marzo»), tipos (`tipo:pdf`), colores, texto dentro de imágenes y momentos dentro de los videos. |
 | 🗂️ **Espacios inteligentes** | Tableros que se llenan solos según reglas, como «todo lo de diseño web». Cada espacio tiene su chat y se puede ver como documento o como línea de tiempo. |
+| 🎯 **Proyectos activos** | Escribe en una línea de qué va un espacio. LUMINA propone lo que podría servirte, de lo que ya guardaste y de lo nuevo; nada entra hasta que lo aceptas. Claude y ChatGPT pueden leer el proyecto y dejar ahí sus ideas como notas. |
+| 🔔 **«Ya guardaste sobre esto»** | Mientras navegas, una pestaña pequeña en el borde de la página te dice qué tienes guardado del tema. La comparación se hace en tu Mac y la puedes apagar por sitio. |
 | 💬 **Chat con tu biblioteca** | Pregúntale a todo, a un espacio o a una sola fuente. Las respuestas siempre citan de dónde salen. |
 | 🖍️ **Subrayados y recortes** | Subraya frases y añade notas; cuando vuelves a visitar esa web, se ven resaltadas. |
 | 🧹 **Limpieza inteligente** | Te propone qué conservar y qué olvidar, une etiquetas repetidas (y lo puedes deshacer), propone espacios para lo que está suelto y mejora los títulos. |

@@ -51,7 +51,7 @@ test("Claude busca, lee, guarda notas y se puede desconectar", async () => {
   try {
     assert.equal((await ask("initialize", { protocolVersion: "2025-06-18" })).result.protocolVersion, "2025-06-18");
     child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
-    assert.equal((await ask("tools/list")).result.tools.length, 9);
+    assert.equal((await ask("tools/list")).result.tools.length, 10);
     assert.equal((await ask("nada")).error?.code, -32601);
     const found = await run("lumina_search", { query: "animaciones para celulares", related: ["app móvil", "microinteracción", "transición", "UI"] });
     assert.match(found.content[0].text, new RegExp(`1\\. Microinteracciones[\\s\\S]*${weather.id}`));
@@ -61,6 +61,7 @@ test("Claude busca, lee, guarda notas y se puede desconectar", async () => {
     assert.equal((await run("lumina_image", { id: weather.id })).isError, true);
     assert.match((await run("lumina_save_note", { text: "Idea: lluvia animada" })).content[0].text, /guardada/);
     assert.match((await run("lumina_topics")).content[0].text, /3 guardados/);
+    assert.match((await run("lumina_project", {})).content[0].text, /No hay proyectos activos/);
     assert.match((await run("lumina_recent", { days: 2 })).content[0].text, /3 guardados[\s\S]*Receta de sopa/);
     assert.equal((await run("lumina_related", { id: "no" })).isError, true);
     assert.equal((await run("lumina_related", { id: weather.id })).isError, false);

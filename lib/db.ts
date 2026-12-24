@@ -200,6 +200,10 @@ function migrateDiscovery(db: Database.Database) {
   if (!columns.has("snapshot_saved_at")) db.exec("ALTER TABLE videos ADD COLUMN snapshot_saved_at TEXT");
   // Qué muestra la tarjeta del mosaico: '' (lo de siempre), 'image' o 'text' (elegido por ti).
   if (!columns.has("card_display")) db.exec("ALTER TABLE videos ADD COLUMN card_display TEXT NOT NULL DEFAULT ''");
+  // Proyecto activo: un espacio con objetivo (goal) y estado ('', 'active' o 'done').
+  if (!hasColumn(db, "collections", "goal")) db.exec("ALTER TABLE collections ADD COLUMN goal TEXT NOT NULL DEFAULT ''");
+  if (!hasColumn(db, "collections", "project_status")) db.exec("ALTER TABLE collections ADD COLUMN project_status TEXT NOT NULL DEFAULT ''");
+  db.exec("CREATE TABLE IF NOT EXISTS project_suggestions (collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE, video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE, state TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', score REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL, PRIMARY KEY(collection_id, video_id))");
   db.exec("CREATE TABLE IF NOT EXISTS local_vectors (unit_id TEXT PRIMARY KEY, video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE, text_hash TEXT NOT NULL, vector BLOB NOT NULL)");
   db.exec(`
     CREATE TABLE IF NOT EXISTS smart_spaces (

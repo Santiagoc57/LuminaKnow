@@ -1,5 +1,5 @@
 const extensionBrowser = globalThis.browser || globalThis.chrome;
-const defaults = { serverUrl: "http://localhost:3000", token: "", resurface: true, defaultMode: "process", floatingButtons: true, askNote: false };
+const defaults = { serverUrl: "http://localhost:3000", token: "", resurface: true, defaultMode: "process", floatingButtons: true, askNote: false, mutedSites: [] };
 const field = (id) => document.getElementById(id);
 
 async function load() {
@@ -10,6 +10,8 @@ async function load() {
   field("analyze").checked = config.defaultMode !== "save";
   field("floating").checked = config.floatingButtons !== false;
   field("ask-note").checked = Boolean(config.askNote);
+  field("muted").hidden = !config.mutedSites.length;
+  field("muted").querySelector("small").textContent = `Sin avisos en: ${config.mutedSites.join(", ")}.`;
 }
 
 async function save() {
@@ -36,4 +38,5 @@ async function testConnection(persist) {
 
 field("save").addEventListener("click", () => testConnection(true));
 field("test").addEventListener("click", () => testConnection(false));
+field("unmute").addEventListener("click", async () => { await extensionBrowser.storage.local.set({ mutedSites: [] }); await load(); });
 void load();

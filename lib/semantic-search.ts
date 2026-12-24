@@ -85,6 +85,7 @@ export function normalized(values: Float32Array) {
   return values.map((value) => value / size);
 }
 
+let libraryMean: Float32Array | null = null;
 // Huella de «de qué trata» cada fuente, ya centrada respecto a toda la biblioteca.
 export async function meaningPrints(includeId?: string) {
   const { syncLocalVectors } = await import("./local-embeddings");
@@ -103,12 +104,33 @@ export async function meaningPrints(includeId?: string) {
     sums.set(row.videoId, sum);
   }
   const prints = new Map([...sums].map(([id, sum]) => [id, normalized(sum)]));
+  libraryMean = null;
   if (prints.size < 3) return prints;
   const size = prints.values().next().value!.length;
   const mean = new Float32Array(size);
   for (const print of prints.values()) for (let index = 0; index < size; index += 1) mean[index] += print[index] / prints.size;
+  libraryMean = mean;
   for (const [id, print] of prints) prints.set(id, normalized(print.map((value, index) => value - mean[index])));
   return prints;
+}
+
+// La huella de un texto corto (el título de una página, el objetivo de un proyecto), comparable con las de meaningPrints:
+// llámala después de ella. Los textos cortos se parecen entre sí solo por ser cortos, así que se les resta su propia
+// media, sacada de los títulos de la biblioteca. Se calcula en este Mac.
+let titlesMean: { size: number; mean: Float32Array } | null = null;
+export async function textPrint(text: string) {
+  const { embedLocal } = await import("./local-embeddings");
+  const [own] = await embedLocal([text], "passage");
+  const print = normalized(new Float32Array(own));
+  if (!libraryMean) return print;
+  const { total } = getDb().prepare("SELECT COUNT(*) AS total FROM videos WHERE archived_at IS NULL").get() as { total: number };
+  if (!titlesMean || Math.abs(total - titlesMean.size) > Math.max(20, titlesMean.size * 0.2)) {
+    const titles = (getDb().prepare("SELECT substr(COALESCE(NULLIF(custom_title, ''), title), 1, 90) AS title FROM videos WHERE archived_at IS NULL AND length(title) > 12 ORDER BY id LIMIT 120").all() as Array<{ title: string }>).map((row) => row.title);
+    const vectors = titles.length >= 8 ? (await embedLocal(titles, "passage")).map((values) => normalized(new Float32Array(values))) : [];
+    titlesMean = { size: total, mean: vectors.length ? libraryMean.map((_, index) => vectors.reduce((sum, values) => sum + values[index], 0) / vectors.length) : libraryMean };
+  }
+  const { mean } = titlesMean;
+  return normalized(print.map((value, index) => value - mean[index]));
 }
 
 function rankAgainst(seed: Float32Array, prints: Map<string, Float32Array>, skip: Set<string>, limit: number, minScore = SIMILAR_MIN_SCORE) {

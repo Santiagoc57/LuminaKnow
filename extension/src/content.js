@@ -5,10 +5,28 @@
   const api = globalThis.browser || globalThis.chrome;
   const send = (message) => api.runtime.sendMessage(message);
 
-  // Resurgir: avisa al icono si ya tienes cosas relacionadas con esta página.
-  window.setTimeout(() => {
+  // «3 guardados sobre esto»: pregunta a tu Lúmina si ya tienes algo del tema de esta página.
+  let askedFor = "";
+  function askRelated(moved) {
+    askedFor = location.href;
+    hideRelated();
+    if (insideLumina || window.top !== window) return;
     const metadata = globalThis.LuminaShared.pageMetadata(document, location);
-    send({ type: "LUMINA_PAGE_CONTEXT", metadata, tags: globalThis.LuminaShared.proposeTags(metadata) }).catch?.(() => {});
+    // En las webs que cambian de página sin recargar, la descripción sigue siendo la de la anterior.
+    if (moved) { metadata.title = document.title; metadata.description = ""; }
+    const asked = askedFor;
+    send({ type: "LUMINA_PAGE_CONTEXT", metadata }).then((result) => { if (asked === location.href) showRelated(result?.items || []); }).catch?.(() => {});
+  }
+  window.setTimeout(() => {
+    askRelated(false);
+    let pending = 0;
+    window.setInterval(() => {
+      if (location.href === askedFor) return;
+      askedFor = location.href;
+      hideRelated();
+      window.clearTimeout(pending);
+      pending = window.setTimeout(() => askRelated(true), 1500);
+    }, 1000);
   }, 800);
 
   const host = location.hostname.replace(/^www\./, "");
@@ -92,6 +110,22 @@
     .picker footer .board .cover { display: grid; place-items: center; font-size: 22px; font-weight: 400; color: #2b2723; }
     .picker footer input { flex: 1; height: 34px; padding: 0 10px; border: 1px solid #e5e1db; border-radius: 9px; font-size: 13px; outline: none; }
     .picker .empty { padding: 10px; color: #8a8178; font-size: 12px; }
+    .near { position: fixed; right: 0; top: 38%; display: none; pointer-events: auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.35; color: #2b2723; }
+    .near.show { display: block; }
+    .near button { font: inherit; color: inherit; cursor: pointer; }
+    .near-tab { padding: 9px 13px; border: 1px solid #e4ddd3; border-right: 0; border-radius: 12px 0 0 12px; background: #fffdfa; box-shadow: 0 3px 14px rgba(0,0,0,.16); }
+    .near-tab b { color: #c24a28; }
+    .near-list { display: none; width: 300px; padding: 12px; border: 1px solid #e4ddd3; border-right: 0; border-radius: 14px 0 0 14px; background: #fffdfa; box-shadow: 0 8px 30px rgba(0,0,0,.22); }
+    .near.open .near-tab { display: none; }
+    .near.open .near-list { display: block; }
+    .near-list header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-weight: 650; }
+    .near-list header button, .near-mute { border: 0; background: none; padding: 4px 6px; }
+    .near-list header button { font-size: 16px; }
+    .near-item { display: block; width: 100%; padding: 8px 6px; border: 0; border-top: 1px solid #eee7dd; background: none; text-align: left; }
+    .near-item:hover { background: #f6f0e7; }
+    .near-item small { display: block; margin-top: 2px; }
+    .near-item small, .near .near-mute { color: #6d655d; font-size: 12px; }
+    .near-mute { margin-top: 6px; text-decoration: underline; }
     .toast { position: fixed; right: 18px; bottom: 18px; width: 350px; padding: 12px 14px; border-radius: 14px; background: #fffdfa; box-shadow: 0 8px 30px rgba(0,0,0,.22); pointer-events: auto; display: none; }
     .toast.show { display: block; }
     .toast header { display: flex; align-items: center; gap: 8px; font-weight: 650; }
@@ -219,7 +253,8 @@
   <button class="float" type="button"></button>
   <button class="float gallery-float" type="button"></button>
   <section class="picker" role="dialog" aria-label="Elegir carpeta"></section>
-  <section class="toast" role="status"><header></header><p class="detail"></p><div class="tags"></div><div class="note"></div></section>`;
+  <section class="toast" role="status"><header></header><p class="detail"></p><div class="tags"></div><div class="note"></div></section>
+  <aside class="near" aria-label="Guardados en Lúmina sobre esto"></aside>`;
   document.documentElement.append(shell);
   const floating = shadow.querySelector(".float:not(.gallery-float)");
   const galleryFloating = shadow.querySelector(".gallery-float");
@@ -228,6 +263,38 @@
   let current = null;
   let hideTimer = 0;
   let toastTimer = 0;
+
+  // Pestaña discreta en el borde derecho; se abre al tocarla y se cierra con ✕ o Escape.
+  const near = shadow.querySelector(".near");
+  const make = (tag, className, text) => { const node = document.createElement(tag); node.className = className; if (tag === "button") node.type = "button"; if (text) node.textContent = text; return node; };
+  const NEAR_TYPES = { x: "X", reddit: "Reddit", youtube: "YouTube", image: "Imagen", note: "Nota", pdf: "PDF", audio: "Audio" };
+  function hideRelated() { near.classList.remove("show", "open"); near.replaceChildren(); }
+  function showRelated(items) {
+    hideRelated();
+    if (!items.length || insideLumina) return;
+    const tab = make("button", "near-tab");
+    tab.append(make("b", "", String(items.length)), ` ${items.length === 1 ? "guardado" : "guardados"} sobre esto`);
+    const list = make("div", "near-list");
+    const header = make("header", "");
+    const close = make("button", "", "✕");
+    close.setAttribute("aria-label", "Cerrar");
+    header.append(make("span", "", "Ya guardaste sobre esto"), close);
+    list.append(header, ...items.map((item) => {
+      const row = make("button", "near-item", item.title);
+      const date = new Date(item.savedAt);
+      row.append(make("small", "", [NEAR_TYPES[item.sourceType] || "Web", Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ")));
+      row.addEventListener("click", () => send({ type: "LUMINA_OPEN", path: item.luminaUrl }));
+      return row;
+    }));
+    const mute = make("button", "near-mute", "No mostrar en este sitio");
+    mute.addEventListener("click", () => { hideRelated(); void send({ type: "LUMINA_MUTE_SITE", host }); });
+    list.append(mute);
+    tab.addEventListener("click", () => { near.classList.add("open"); close.focus(); });
+    close.addEventListener("click", hideRelated);
+    near.append(tab, list);
+    near.classList.add("show");
+  }
+  near.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.stopPropagation(); hideRelated(); } });
 
   function label(target) {
     return target.kind === "image" ? "Guardar imagen" : target.kind === "facebook" ? "Guardar publicación" : target.kind === "comment" ? "Guardar comentario" : target.kind === "video" ? "Guardar video" : "Guardar";

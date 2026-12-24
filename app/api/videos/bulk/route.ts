@@ -12,7 +12,8 @@ import type { SourceType } from "@/lib/types";
 
 const schema = z.object({
   videoIds: z.array(z.string().min(1)).min(1).max(500),
-  action: z.enum(["add_collection", "move_collection", "remove_collection", "add_tags", "remove_tags", "process", "delete", "archive", "add_space"]),
+  action: z.enum(["add_collection", "move_collection", "remove_collection", "add_tags", "remove_tags", "process", "delete", "archive", "add_space", "card_display"]),
+  cardDisplay: z.enum(["image", "text"]).optional(),
   spaceId: z.string().optional(),
   collectionId: z.string().optional(),
   fromCollectionId: z.string().optional(),
@@ -89,6 +90,8 @@ export async function POST(request: Request) {
           jobs.push({ id: jobId, videoId: video.id, kind });
         }
         if (body.action === "archive") db.prepare("UPDATE videos SET archived_at = ?, resurfaced_at = ?, top_position = NULL WHERE id = ?").run(now, now, video.id);
+        // Imagen o texto en la tarjeta: solo publicaciones que tienen las dos cosas.
+        if (body.action === "card_display" && body.cardDisplay && (video.sourceType === "x" || video.sourceType === "reddit")) db.prepare("UPDATE videos SET card_display = ?, updated_at = ? WHERE id = ?").run(body.cardDisplay, now, video.id);
         if (body.action === "add_space") {
           db.prepare("INSERT OR IGNORE INTO video_collections(video_id, collection_id) VALUES(?, ?)").run(video.id, body.spaceId);
           db.prepare("DELETE FROM collection_exclusions WHERE video_id = ? AND collection_id = ?").run(video.id, body.spaceId);

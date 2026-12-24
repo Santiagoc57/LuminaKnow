@@ -238,6 +238,10 @@ export type SmartSpace = {
   itemIds: string[];
   // Tarjetas que la regla incluiría pero que sacaste a mano.
   excludedIds?: string[];
+  // Proyecto: de qué va, si está activo y cuántas propuestas esperan respuesta.
+  goal?: string;
+  projectStatus?: "" | "active" | "done";
+  waiting?: number;
 };
 
 export type Highlight = {

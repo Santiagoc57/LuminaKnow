@@ -1,7 +1,7 @@
 if (typeof globalThis.LuminaShared === "undefined" && typeof importScripts === "function") importScripts("common.js");
 
 const extensionApi = globalThis.browser || globalThis.chrome;
-const DEFAULTS = { serverUrl: "http://localhost:3000", token: "", resurface: true, defaultMode: "process", floatingButtons: true, askNote: false };
+const DEFAULTS = { serverUrl: "http://localhost:3000", token: "", resurface: true, defaultMode: "process", floatingButtons: true, askNote: false, mutedSites: [] };
 
 async function settings() {
   const values = await extensionApi.storage.local.get(DEFAULTS);
@@ -323,11 +323,12 @@ function report(tab, task) {
   });
 }
 
-async function resurface(metadata, suppliedTags) {
+async function resurface(metadata) {
   const config = await settings();
   if (!config.token || !config.resurface) { await extensionApi.action.setBadgeText({ text: "" }); return { items: [] }; }
-  const tags = suppliedTags?.length ? suppliedTags : globalThis.LuminaShared.proposeTags(metadata);
-  const result = await request("/api/extension/resurface", { url: metadata.url, title: metadata.title, description: metadata.description, tagCatalogKeys: tags.map((tag) => tag.key) });
+  const site = new URL(metadata.url).hostname.replace(/^www\./, "");
+  if (config.mutedSites.includes(site)) return { items: [] };
+  const result = await request("/api/extension/resurface", { url: metadata.url, title: String(metadata.title || "").slice(0, 240), description: String(metadata.description || "").slice(0, 2_000) });
   await extensionApi.storage.local.set({ lastRelated: { url: metadata.url, items: result.items || [], at: Date.now() } });
   await extensionApi.action.setBadgeBackgroundColor({ color: "#6f7f55" });
   await extensionApi.action.setBadgeText({ text: result.items?.length ? String(result.items.length) : "" });
@@ -501,7 +502,12 @@ extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "LUMINA_ITEM") return request(`/api/extension/item?id=${encodeURIComponent(message.id)}`);
     if (message.type === "LUMINA_ADD_NOTE") return request("/api/extension/note", { id: message.id, note: message.note });
     if (message.type === "LUMINA_OPEN") { const config = await settings(); await extensionApi.tabs.create({ url: `${config.serverUrl}${message.path || "/"}` }); return { ok: true }; }
-    if (message.type === "LUMINA_PAGE_CONTEXT") return resurface(message.metadata, message.tags);
+    if (message.type === "LUMINA_PAGE_CONTEXT") return resurface(message.metadata);
+    if (message.type === "LUMINA_MUTE_SITE") {
+      const { mutedSites } = await settings();
+      await extensionApi.storage.local.set({ mutedSites: [...new Set([...mutedSites, String(message.host)])] });
+      return { ok: true };
+    }
     return { ok: false };
   })().then(sendResponse).catch((error) => sendResponse({ error: error instanceof Error ? error.message : "No se pudo completar la acción." }));
   return true;

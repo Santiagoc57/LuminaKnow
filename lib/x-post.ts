@@ -17,33 +17,9 @@ export type ExtractedXPost = {
   authorHandle: string;
   avatarUrl: string;
   previewUrl: string;
+  // El post lleva foto o video, aunque aquí solo llegue el texto (la imagen la busca lib/x-media).
+  hasMedia: boolean;
 };
-
-async function previewFromPage(url: string) {
-  try {
-    const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", Accept: "text/html" }, signal: AbortSignal.timeout(5_000) });
-    if (!response.ok) return "";
-    const html = await response.text();
-    return decodeHtml(html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']/i)?.[1] || "");
-  } catch { return ""; }
-}
-
-async function mediaFromPublicEmbed(postId: string) {
-  try {
-    const endpoint = new URL("https://platform.twitter.com/embed/Tweet.html");
-    endpoint.searchParams.set("id", postId);
-    endpoint.searchParams.set("dnt", "true");
-    const response = await fetch(endpoint, { headers: { "User-Agent": "Mozilla/5.0", Accept: "text/html" }, signal: AbortSignal.timeout(6_000) });
-    if (!response.ok) return { previewUrl: "", avatarUrl: "" };
-    const html = (await response.text()).replaceAll("\\/", "/").replaceAll("\\u0026", "&");
-    const media = html.match(/https:\/\/pbs\.twimg\.com\/(?:media|ext_tw_video_thumb|amplify_video_thumb)\/[^"'\\s<]+/i)?.[0] || "";
-    const avatar = html.match(/https:\/\/pbs\.twimg\.com\/profile_images\/[^"'\\s<]+/i)?.[0] || "";
-    return {
-      previewUrl: decodeHtml(media.replace(/[),.;]+$/, "")),
-      avatarUrl: decodeHtml(avatar.replace(/[),.;]+$/, "")),
-    };
-  } catch { return { previewUrl: "", avatarUrl: "" }; }
-}
 
 function decodeHtml(value: string) {
   const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -81,6 +57,7 @@ export async function extractXPost(inputUrl: string): Promise<ExtractedXPost> {
   endpoint.searchParams.set("dnt", "true");
   endpoint.searchParams.set("maxwidth", "550");
   const response = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8_000) });
+  if (response.status === 429 || response.status >= 500) throw new Error("X no respondió. Inténtalo de nuevo en un rato.");
   if (!response.ok) throw new Error("No pudimos leer esta publicación. Puede haber sido eliminada, ser privada o no estar disponible públicamente.");
   const body = await response.json() as XEmbedResponse;
   const html = body.html ?? "";
@@ -89,8 +66,6 @@ export async function extractXPost(inputUrl: string): Promise<ExtractedXPost> {
   const username = new URL(body.author_url || `https://x.com/${parsed.username}`).pathname.split("/").filter(Boolean)[0] || parsed.username;
   const author = body.author_name?.trim() || `@${username}`;
   const compact = text.replace(/\s+/g, " ");
-  const [embedMedia, pagePreview] = await Promise.all([mediaFromPublicEmbed(parsed.postId), previewFromPage(parsed.url)]);
-  const previewUrl = embedMedia.previewUrl || pagePreview;
   return {
     postId: parsed.postId,
     title: compact.length > 92 ? `${compact.slice(0, 89).trimEnd()}…` : compact,
@@ -99,7 +74,8 @@ export async function extractXPost(inputUrl: string): Promise<ExtractedXPost> {
     publishedAt: publishedAtFromEmbed(html),
     url: parsed.url,
     authorHandle: username,
-    avatarUrl: embedMedia.avatarUrl,
-    previewUrl,
+    avatarUrl: "",
+    previewUrl: "",
+    hasMedia: /pic\.(?:twitter|x)\.com\//i.test(html),
   };
 }

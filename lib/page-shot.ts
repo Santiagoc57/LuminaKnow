@@ -8,7 +8,7 @@ const run = promisify(execFile);
 
 // Captura de pantalla de una web desde este Mac, con Chrome (o Brave/Edge) sin ventana. Sirve para
 // regenerar la portada de una tarjeta web cuando la extensión no la tomó o salió en blanco.
-const BROWSERS = [
+export const BROWSERS = [
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
   "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",

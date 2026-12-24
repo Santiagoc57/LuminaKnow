@@ -18,5 +18,8 @@ export async function register() {
   if (process.env.LUMINA_WEEKLY_MAINTENANCE !== "0") {
     const { scheduleWeeklyMaintenance } = await import("./lib/weekly-maintenance");
     scheduleWeeklyMaintenance();
+    // Posts de X que llegaron como enlace y quedaron sin su imagen.
+    const { scheduleXMediaRepair } = await import("./lib/x-media");
+    scheduleXMediaRepair();
   }
 }

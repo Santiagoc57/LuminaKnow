@@ -67,7 +67,9 @@ while ((match = rule.exec(strip))) {
         return next.replace(")", ` / ${alpha})`);
       })
       .replace(/^white$|\bwhite\b(?=\s|$|;)/g, () => { changed = true; return /background/.test(property) ? "hsl(30 6% 15%)" : "white"; });
-    if (changed && !/gradient/.test(value)) declarations.push(`${property}: ${replaced}`);
+    // Un degradado solo se convierte si todos sus colores son claros; los de adorno (fotos, marcas) se dejan.
+    const hexes = value.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) || [];
+    if (changed && (!/gradient/.test(value) || (/background/.test(property) && hexes.length && hexes.every((hex) => hexToHsl(hex)[2] >= 0.85) && !/rgba\((?!255)/.test(value.replace(/rgba\([^)]*,\s*0\)/g, ""))))) declarations.push(`${property}: ${replaced}`);
   }
   if (declarations.length) {
     const scoped = selector.split(",").map((part) => `html[data-theme="dark"] ${part.trim().replace(/^(html|body)\b/, "")}`.replace(/\s+$/, "")).join(", ");
@@ -97,6 +99,11 @@ html[data-theme="dark"] .home-toolbar-main input::placeholder { color: #6f6a62; 
 html[data-theme="dark"] .lv-quick-note textarea, html[data-theme="dark"] .lv-quick-note [contenteditable] { background: transparent; color: #ecebe7; }
 html[data-theme="dark"] .lv-tile-title, html[data-theme="dark"] .lv-tile-quote-card, html[data-theme="dark"] .lv-quick-note { background: #22211e; }
 html[data-theme="dark"] .lv-image-stage { background-color: inherit; }
+/* Los degradados no se convierten solos: sin esto queda un resplandor blanco (pantalla del PIN, mapa, espacio vacío). */
+html[data-theme="dark"] .login-shell { background: radial-gradient(circle at 20% 5%, #24221f 0, transparent 34%), var(--canvas); }
+html[data-theme="dark"] .empty-workspace { background: var(--paper); }
+html[data-theme="dark"] .knowledge-graph { background: radial-gradient(circle at 50% 50%, #22211e 0, #1b1a18 60%, #161513 100%); }
+html[data-theme="dark"] .lv-serendipity:not(.end) { background: radial-gradient(circle at 50% 42%, #2a2c33 0, #1d1e23 45%, #161513 100%); }
 `;
 fs.writeFileSync("app/dark.generated.css", header + out.join("\n") + "\n" + footer);
 console.log(`Modo oscuro: ${out.length} reglas generadas.`);
