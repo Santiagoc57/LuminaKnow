@@ -219,28 +219,34 @@ async function completePhonePosts() {
   try {
     const config = await settings();
     if (!config.token || !config.completeX) return;
+    // Nunca dos rondas seguidas: se descansa entre una y otra aunque cambies mucho de pestaña.
+    const { lastXRound = 0 } = await extensionApi.storage.local.get("lastXRound");
+    if (Date.now() - lastXRound < X_REST - 5_000) return;
     // Sin request(): si Lúmina está cerrada no hay que avisar de nada ni pedir que se conecte.
     const headers = { Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" };
-    const response = await fetch(`${config.serverUrl}/api/extension/x-complete`, { headers });
+    const response = await fetch(`${config.serverUrl}/api/extension/x-complete?replies=1`, { headers });
     if (!response.ok) return;
     const { posts = [] } = await response.json();
+    if (!posts.length) return;
+    await extensionApi.storage.local.set({ lastXRound: Date.now() });
+    extensionApi.alarms.create("lumina-x-rest", { delayInMinutes: 3 });
     for (const post of posts) {
       if (!/^https:\/\/(x|twitter)\.com\//.test(post.url)) continue;
-      const items = await readXPostInBackground(post.url);
+      const items = await readXPostInBackground(post.url, { replies: Boolean(post.replies) });
       if (!items) return; // no hay ventana donde abrirlo: otra vez será
       // Partes del hilo que siguen cortadas: el texto entero solo está en su propia página.
-      for (const part of items.slice(1).filter((item) => item.truncated && /^https:\/\/(x|twitter)\.com\//.test(item.url)).slice(0, 8)) {
-        const whole = (await readXPostInBackground(part.url, false))?.[0];
+      for (const part of items.slice(1).filter((item) => !item.depth && item.truncated && /^https:\/\/(x|twitter)\.com\//.test(item.url)).slice(0, 8)) {
+        const whole = (await readXPostInBackground(part.url, { alone: true }))?.[0];
         if (whole?.externalId === part.externalId && whole.text.length >= part.text.length) part.text = whole.text;
       }
       for (const item of items) item.text = item.text.replace(/\s*(mostrar más|show more|ver más)$/i, "");
-      await fetch(`${config.serverUrl}/api/extension/x-complete`, { method: "POST", headers, body: JSON.stringify({ id: post.id, items }) });
+      await fetch(`${config.serverUrl}/api/extension/x-complete`, { method: "POST", headers, body: JSON.stringify({ id: post.id, items, withReplies: Boolean(post.replies) }) });
     }
   } catch { /* Lúmina cerrada o sin conexión */ }
   finally { completingX = false; }
 }
 
-async function readXPostInBackground(url, withThread = true) {
+async function readXPostInBackground(url, { alone = false, replies = false } = {}) {
   const id = (url.match(/status\/(\d+)/) || [])[1];
   let tab = null;
   try { tab = await extensionApi.tabs.create({ url, active: false }); } catch { return null; }
@@ -251,7 +257,7 @@ async function readXPostInBackground(url, withThread = true) {
       const page = await readStructured(tab);
       const post = page?.items?.find((item) => item.externalId === id);
       if (!post || !(post.text || post.previewUrl)) continue;
-      if (!withThread) return [post];
+      if (alone) return [post];
       // Las respuestas tardan un poco más, y ahí sigue el hilo. Si no hay ninguna, se sigue a los ocho segundos.
       for (let wait = 0; wait < 16; wait += 1) {
         await new Promise((resolve) => setTimeout(resolve, 500));
@@ -259,7 +265,12 @@ async function readXPostInBackground(url, withThread = true) {
         if (count?.result > 1) break;
       }
       await new Promise((resolve) => setTimeout(resolve, 1200));
-      const [read] = await extensionApi.scripting.executeScript({ target: { tabId: tab.id }, func: () => globalThis.LuminaPage.collectXConversation(document, { threadOnly: true, steps: 8 }) });
+      const [read] = await extensionApi.scripting.executeScript({ target: { tabId: tab.id }, args: [replies], func: async (withReplies) => {
+        // Bajar por los comentarios puede pasar del medio minuto: se avisa a la extensión para que no se duerma a mitad.
+        const awake = setInterval(() => { (globalThis.browser ?? chrome).runtime.sendMessage({ type: "LUMINA_AWAKE" }).catch(() => {}); }, 8_000);
+        try { return await globalThis.LuminaPage.collectXConversation(document, withReplies ? { expand: true } : { threadOnly: true, steps: 8 }); }
+        finally { clearInterval(awake); }
+      } });
       return read?.result?.items || page.items.slice(0, 1);
     }
     return [];
@@ -267,12 +278,21 @@ async function readXPostInBackground(url, withThread = true) {
   finally { extensionApi.tabs.remove(tab.id).catch(() => {}); }
 }
 
-// Este archivo se vuelve a ejecutar cada vez que el navegador despierta la extensión: el reloj solo se crea si no existe,
-// porque crearlo de nuevo lo reinicia y las rondas dejan de ir cada tres minutos.
-void extensionApi.alarms.get("lumina-complete-x").then((alarm) => {
-  if (!alarm) extensionApi.alarms.create("lumina-complete-x", { delayInMinutes: 1, periodInMinutes: 3 });
-});
-extensionApi.alarms.onAlarm.addListener((alarm) => { if (alarm.name === "lumina-complete-x") void completePhonePosts(); });
+// Sin reloj: se mira al abrir el navegador, al volver a él y al cambiar de pestaña. Preguntar a Lúmina no toca X.
+// Solo si quedaron posts por completar se sigue solo tres minutos después, hasta terminar.
+const X_REST = 3 * 60_000;
+let lastXCheck = 0;
+function checkPhonePosts() {
+  if (Date.now() - lastXCheck < 15_000) return;
+  lastXCheck = Date.now();
+  void completePhonePosts();
+}
+void extensionApi.alarms.clear("lumina-complete-x"); // el reloj de versiones anteriores
+extensionApi.alarms.onAlarm.addListener((alarm) => { if (alarm.name === "lumina-x-rest") void completePhonePosts(); });
+extensionApi.runtime.onStartup?.addListener(checkPhonePosts);
+extensionApi.runtime.onInstalled.addListener(checkPhonePosts);
+extensionApi.tabs.onActivated.addListener(checkPhonePosts);
+extensionApi.windows?.onFocusChanged.addListener((windowId) => { if (windowId !== extensionApi.windows.WINDOW_ID_NONE) checkPhonePosts(); });
 
 async function captureStructured(data, options = {}) {
   data = await completeTruncatedTweet(data);

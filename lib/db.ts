@@ -200,6 +200,8 @@ function migrateDiscovery(db: Database.Database) {
   if (!columns.has("snapshot_saved_at")) db.exec("ALTER TABLE videos ADD COLUMN snapshot_saved_at TEXT");
   // Qué muestra la tarjeta del mosaico: '' (lo de siempre), 'image' o 'text' (elegido por ti).
   if (!columns.has("card_display")) db.exec("ALTER TABLE videos ADD COLUMN card_display TEXT NOT NULL DEFAULT ''");
+  // Comentarios de X pedidos desde el celular: intentos que quedan para que la extensión los traiga (0 = nada pedido).
+  if (!columns.has("want_replies")) db.exec("ALTER TABLE videos ADD COLUMN want_replies INTEGER NOT NULL DEFAULT 0");
   // Proyecto activo: un espacio con objetivo (goal) y estado ('', 'active' o 'done').
   if (!hasColumn(db, "collections", "goal")) db.exec("ALTER TABLE collections ADD COLUMN goal TEXT NOT NULL DEFAULT ''");
   if (!hasColumn(db, "collections", "project_status")) db.exec("ALTER TABLE collections ADD COLUMN project_status TEXT NOT NULL DEFAULT ''");

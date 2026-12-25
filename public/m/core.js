@@ -49,6 +49,8 @@
     return match ? match[0].replace(/[),.;!?]+$/, "") : "";
   }
 
+  const isXPost = (link) => /^https?:\/\/([\w-]+\.)*(x|twitter)\.com\/[^?#]*\/status\/\d+/i.test(link || "");
+
   const FILE_TYPES = /\.(pdf|m4a|mp3|wav|aac|flac|ogg|oga|opus|webm|weba|mp4|m4v|mov)$/i;
   const MAX_FILE = 300 * 1024 * 1024;
   const acceptsFile = (file) => file.type === "application/pdf" || /^(audio|video)\//.test(file.type) || FILE_TYPES.test(file.name || "");
@@ -182,11 +184,12 @@
       try { data = await response.json(); } catch { data = {}; }
       if (response.ok) {
         const label = item.kind === "file" ? (data.title || item.name) : item.kind === "image" ? (item.title || (item.name || "").replace(/\.[a-z0-9]+$/i, "") || "Imagen") : item.kind === "url" ? (data.title || item.title || item.url) : item.text.slice(0, 80);
-        const latest = await markSent(item.id, () => ({ batch: item.batch || "", kind: item.kind, label, luminaId: data.id || "", luminaUrl: data.luminaUrl || "", sentAt: Date.now(), duplicate: Boolean(data.duplicate) }));
+        const latest = await markSent(item.id, () => ({ batch: item.batch || "", kind: item.kind, xPost: item.kind === "url" && isXPost(item.url), label, luminaId: data.id || "", luminaUrl: data.luminaUrl || "", sentAt: Date.now(), duplicate: Boolean(data.duplicate) }));
         // La carpeta y las etiquetas que se eligieron mientras esperaba salen como cambios, justo después.
         if (latest && data.id) {
           for (const folderId of latest.folderIds || (latest.folderId ? [latest.folderId] : [])) await queueOp({ action: "folder", itemId: data.id, folderId });
           if ((latest.tags || []).length) await queueOp({ action: "tags", itemId: data.id, tags: latest.tags });
+          if (latest.card) await queueOp({ action: "card", itemId: data.id, ...latest.card });
         }
         sent += 1;
       } else {
@@ -227,6 +230,7 @@
     if (previous) {
       await remove("ops", previous.id);
       if (op.action === "tags") op = { ...op, tags: [...new Set([...previous.tags, ...op.tags])].slice(0, 12) };
+      if (op.action === "card") op = { ...previous, ...op, id: undefined, error: undefined };
       if (op.action !== "note" && previous.action !== op.action) { await applyLocal(op); return; }
       if (op.action === "note") op.baseUpdatedAt = previous.baseUpdatedAt;
     }
@@ -238,7 +242,7 @@
     const ops = (await list("ops")).sort((a, b) => a.id - b.id);
     for (const op of ops) {
       let response;
-      try { response = await request("/api/mobile/action", token, { action: op.action, id: op.itemId, content: op.content, baseUpdatedAt: op.baseUpdatedAt, folderId: op.folderId, tags: op.tags }); }
+      try { response = await request("/api/mobile/action", token, { action: op.action, id: op.itemId, content: op.content, baseUpdatedAt: op.baseUpdatedAt, folderId: op.folderId, tags: op.tags, cardDisplay: op.cardDisplay, withReplies: op.withReplies }); }
       catch { return "away"; }
       if (response.status === 401) return "revoked";
       if (asleep(response)) return "away";
@@ -341,7 +345,7 @@
       transaction.oncomplete = () => {
         const mine = queue.result.filter((item) => item.batch === batch);
         const done = sent.result.filter((item) => item.batch === batch);
-        resolve({ waiting: mine.filter((item) => !item.error).length, error: (mine.find((item) => item.error) || {}).error || "", failed: mine.filter((item) => item.error).length, sent: done.length, duplicate: done.length > 0 && done.every((item) => item.duplicate) });
+        resolve({ waiting: mine.filter((item) => !item.error).length, error: (mine.find((item) => item.error) || {}).error || "", failed: mine.filter((item) => item.error).length, sent: done.length, xPost: mine.some((item) => item.kind === "url" && isXPost(item.url)) || done.some((item) => item.xPost), duplicate: done.length > 0 && done.every((item) => item.duplicate) });
       };
       transaction.onerror = () => reject(transaction.error);
     });
@@ -349,13 +353,13 @@
 
   // Carpeta y etiquetas para lo recién compartido: lo que sigue en espera se marca; lo ya enviado va como cambio.
   // Se decide en un solo paso para no perder la elección si justo en ese momento se está enviando.
-  async function organizeBatch(batch, { folderId = "", tags = [] }) {
+  async function organizeBatch(batch, { folderId = "", tags = [], card = null }) {
     const database = await db();
     const delivered = await new Promise((resolve, reject) => {
       const transaction = database.transaction(["queue", "sent"], "readwrite");
       const queue = transaction.objectStore("queue");
       const ids = [];
-      queue.getAll().onsuccess = (event) => event.target.result.filter((item) => item.batch === batch).forEach((item) => queue.put({ ...item, folderIds: folderId ? [...new Set([...(item.folderIds || []), folderId])] : item.folderIds, tags: [...new Set([...(item.tags || []), ...tags])].slice(0, 12) }));
+      queue.getAll().onsuccess = (event) => event.target.result.filter((item) => item.batch === batch).forEach((item) => queue.put({ ...item, folderIds: folderId ? [...new Set([...(item.folderIds || []), folderId])] : item.folderIds, tags: [...new Set([...(item.tags || []), ...tags])].slice(0, 12), card: card ? { ...item.card, ...card } : item.card }));
       transaction.objectStore("sent").getAll().onsuccess = (event) => event.target.result.filter((item) => item.batch === batch && item.luminaId).forEach((item) => ids.push(item.luminaId));
       transaction.oncomplete = () => resolve(ids);
       transaction.onerror = () => reject(transaction.error);
@@ -363,6 +367,7 @@
     for (const itemId of delivered) {
       if (folderId) await queueOp({ action: "folder", itemId, folderId });
       if (tags.length) await queueOp({ action: "tags", itemId, tags });
+      if (card) await queueOp({ action: "card", itemId, ...card });
     }
   }
 

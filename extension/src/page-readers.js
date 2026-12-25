@@ -206,7 +206,7 @@
 
   // «Con comentarios»: el post, su hilo y las respuestas de otros. X solo tiene en la página lo que está cerca de
   // la pantalla, así que se baja poco a poco juntando lo leído y al final se vuelve a donde estabas.
-  async function collectXConversation(documentRef, { maxReplies = 50, steps = 14, threadOnly = false } = {}) {
+  async function collectXConversation(documentRef, { maxReplies = 50, steps = 14, threadOnly = false, expand = threadOnly } = {}) {
     const id = (location.pathname.match(/status\/(\d+)/) || [])[1];
     if (!id) return null;
     const seen = new Map();
@@ -219,7 +219,7 @@
       order.push(item.externalId);
     });
     const startY = window.scrollY;
-    const handle = threadOnly ? tweetArticles(documentRef).map(readTweetArticle).find((item) => item?.externalId === id)?.authorHandle : "";
+    const handle = expand ? tweetArticles(documentRef).map(readTweetArticle).find((item) => item?.externalId === id)?.authorHandle : "";
     if (handle) await expandPosts(documentRef, handle);
     read();
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

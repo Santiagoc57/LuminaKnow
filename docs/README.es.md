@@ -30,7 +30,7 @@ La biblioteca usa SQLite en tu Mac. La sincronización opcional con iCloud y las
 |---|---|
 | 📥 **Guardar casi cualquier cosa** | Videos de YouTube, tweets e hilos de X, Reddit, Facebook, webs, artículos, imágenes, galerías, PDF, audios, notas y paletas de color. |
 | 🧩 **Extensión para Chrome y Firefox** | Un botón en cada tweet y un icono discreto sobre imágenes y videos. Al guardar se abre una ventanita para cambiar el título, elegir etiquetas y espacio y escribir una nota. En las webs toma una captura como portada. |
-| 📱 **Desde el celular** | Una app que se instala desde el navegador y aparece en el menú «Compartir». Permite leer tu biblioteca sin conexión y usar el chat. También puedes enviar enlaces por Telegram. Los posts de X que mandas como enlace los completa la extensión (texto entero e hilo) mientras Firefox o Chrome esté abierto en tu Mac. |
+| 📱 **Desde el celular** | Una app que se instala desde el navegador y aparece en el menú «Compartir». Permite leer tu biblioteca sin conexión y usar el chat. También puedes enviar enlaces por Telegram. Los posts de X que mandas como enlace los completa la extensión (texto entero e hilo) cuando abres Firefox o Chrome en tu Mac o vuelves a él. Al compartir un post de X eliges imagen o texto, y si quieres sus comentarios. |
 | ✨ **Resúmenes con IA** | Ideas clave en español, títulos que explican de qué trata cada cosa y un resumen minuto a minuto de los videos. |
 | 👁️ **Lee imágenes en tu Mac** | Con la visión de Apple reconoce el texto dentro de las fotos, los objetos y los colores, en el dispositivo. |
 | 🔎 **Buscador que entiende** | Fechas habladas («ayer», «en marzo»), tipos (`tipo:pdf`), colores, texto dentro de imágenes y momentos dentro de los videos. |

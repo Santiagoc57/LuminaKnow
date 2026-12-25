@@ -69,6 +69,11 @@
     for (const d of ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"]) { const path = document.createElementNS("http://www.w3.org/2000/svg", "path"); path.setAttribute("d", d); svg.append(path); }
     return svg;
   }
+  function lineIcon(paths) {
+    const svg = trashIcon();
+    svg.replaceChildren(...paths.map((d) => { const path = document.createElementNS("http://www.w3.org/2000/svg", "path"); path.setAttribute("d", d); return path; }));
+    return svg;
+  }
   function textNode(tag, text, className) { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; return node; }
 
   // Todo lo que dibuja la extensión vive en un Shadow DOM: la página no puede romper sus estilos ni leerlo.
@@ -134,10 +139,26 @@
     .toast header button { border: 0; background: none; font-size: 16px; color: #8a8178; cursor: pointer; }
     .toast p { margin: 6px 0 0; color: #6d655d; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .toast .error { color: #b23a1d; white-space: normal; }
-    .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-    .tags span { padding: 3px 8px; border-radius: 999px; background: #f1ece6; font-size: 11px; }
-    .tags span.pending { color: #8d887f; background: transparent; border: 1px dashed #d8d2c9; animation: lumina-pulse 1.4s ease-in-out infinite; }
     @keyframes lumina-pulse { 50% { opacity: .45; } }
+    .toast p:empty, .saved:empty { display: none; }
+    .saved { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 11px; align-items: start; margin-top: 10px; }
+    .saved-photo { display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden; border-radius: 10px; background: #f1ece6; color: #8a8178; }
+    .saved-photo img { width: 100%; height: 100%; object-fit: cover; }
+    .saved-photo svg { width: 20px; height: 20px; }
+    .saved strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.35; }
+    .saved-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+    .saved-tags:empty { display: none; }
+    .saved-tags span { max-width: 150px; padding: 2px 6px; overflow: hidden; border-radius: 999px; background: #f1ece6; color: #5d564f; font-size: 10px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+    .saved-tags .pending { background: none; box-shadow: inset 0 0 0 1px #d8d2c9; animation: lumina-pulse 1.4s ease-in-out infinite; }
+    .saved-actions { display: flex; align-items: center; gap: 2px; margin: 8px -6px -4px; }
+    .saved-action { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px; border: 0; border-radius: 9px; background: none; color: #5d564f; cursor: pointer; }
+    .saved-action[hidden] { display: none; }
+    .saved-action svg { width: 17px; height: 17px; }
+    .saved-action:hover { background: #f1ece6; color: #2b2723; }
+    .saved-action:focus-visible { outline: 2px solid #e75e3a; outline-offset: 1px; }
+    .saved-action.on { color: #c4431f; }
+    .saved-action.trash { margin-left: auto; }
+    .saved-action.confirm { background: #b23a1d; color: #fff; font-size: 12px; font-weight: 600; }
     textarea { box-sizing: border-box; width: 100%; margin-top: 9px; padding: 8px; border: 1px solid #e3dcd4; border-radius: 9px; font-size: 12px; line-height: 1.4; resize: vertical; }
     .row { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
     .row button { border: 0; border-radius: 999px; padding: 7px 12px; white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-size: 12px; font-weight: 600; line-height: 1; }
@@ -253,7 +274,7 @@
   <button class="float" type="button"></button>
   <button class="float gallery-float" type="button"></button>
   <section class="picker" role="dialog" aria-label="Elegir carpeta"></section>
-  <section class="toast" role="status"><header></header><p class="detail"></p><div class="tags"></div><div class="note"></div></section>
+  <section class="toast" role="status"><header></header><p class="detail"></p><div class="saved"></div><div class="note"></div></section>
   <aside class="near" aria-label="Guardados en Lúmina sobre esto"></aside>`;
   document.documentElement.append(shell);
   const floating = shadow.querySelector(".float:not(.gallery-float)");
@@ -549,7 +570,7 @@
     window.clearTimeout(toastTimer);
     const header = toast.querySelector("header");
     const detail = toast.querySelector(".detail");
-    const tags = toast.querySelector(".tags");
+    const tags = toast.querySelector(".saved");
     const noteArea = toast.querySelector(".note");
     const close = textNode("button", "×");
     close.type = "button"; close.setAttribute("aria-label", "Cerrar");
@@ -568,33 +589,55 @@
     } else {
       header.querySelector("span").textContent = result.duplicate ? "Ya estaba en Lúmina" : "Guardado en Lúmina";
       detail.className = "detail";
-      detail.textContent = result.title || "";
-      // Etiquetas reales de LUMINA; si la IA aún está leyendo la fuente, se espera y se vuelven a pedir.
-      const renderTags = (list, analyzing) => {
-        tags.replaceChildren(...(list || []).map((tag) => { const chip = document.createElement("span"); chip.textContent = tag.name; return chip; }));
-        if (analyzing && !(list || []).length) { const chip = document.createElement("span"); chip.className = "pending"; chip.textContent = "Etiquetando…"; tags.append(chip); }
+      detail.textContent = "";
+      let link = "";
+      const photo = document.createElement("span");
+      photo.className = "saved-photo";
+      photo.append(mark());
+      const title = textNode("strong", result.title || "Guardado");
+      const tagLine = textNode("div", "", "saved-tags");
+      const words = document.createElement("div");
+      words.append(title, tagLine);
+      tags.replaceChildren(photo, words);
+      // Etiquetas pequeñas, las seis primeras; si la IA aún está leyendo la fuente, se vuelven a pedir.
+      const paint = (state) => {
+        const names = (state.tags || []).map((tag) => tag.name).slice(0, 6);
+        tagLine.replaceChildren(...names.map((name) => textNode("span", name)));
+        if (!names.length && state.analyzing) tagLine.append(textNode("span", "Etiquetando…", "pending"));
+        if (state.title) title.textContent = state.title;
+        if (/^https?:/.test(state.url || "")) { link = state.url; copy.hidden = false; }
+        if (state.thumb && !photo.querySelector("img")) {
+          const image = document.createElement("img");
+          image.alt = ""; image.src = state.thumb;
+          photo.replaceChildren(image);
+        }
       };
-      renderTags(result.tags, result.analyzing);
-      if (result.analyzing && result.id) {
-        let tries = 0;
-        const poll = async () => {
-          tries += 1;
-          const state = await send({ type: "LUMINA_ITEM", id: result.id }).catch(() => null);
-          if (!state || !toast.classList.contains("show")) return;
-          renderTags(state.tags, state.analyzing);
-          if (state.analyzing && tries < 20) { window.setTimeout(poll, 2500); return; }
-          // Ya llegaron las etiquetas: el aviso se cierra solo un momento después (salvo que estés escribiendo una nota).
-          if (!result.askNote) { window.clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { if (!toast.matches(":hover") && !toast.querySelector("textarea")) toast.classList.remove("show"); }, 3500); }
-        };
-        window.setTimeout(poll, 2500);
-      }
-      const row = document.createElement("div");
-      row.className = "row";
-      const open = document.createElement("button");
-      open.className = "ghost"; open.type = "button"; open.textContent = "Abrir";
-      open.addEventListener("click", () => send({ type: "LUMINA_OPEN", path: result.luminaUrl }));
-      const addNote = document.createElement("button");
-      addNote.className = "primary"; addNote.type = "button"; addNote.textContent = "Nota";
+      const action = (label, paths, run) => {
+        const button = document.createElement("button");
+        button.type = "button"; button.className = "saved-action"; button.title = label; button.setAttribute("aria-label", label);
+        button.append(lineIcon(paths));
+        button.addEventListener("click", () => run(button));
+        return button;
+      };
+      const status = (text) => { header.querySelector("span").textContent = text; };
+      const open = action("Abrir en Lúmina", ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"], () => void send({ type: "LUMINA_OPEN", path: result.luminaUrl || `/?video=${encodeURIComponent(result.id)}` }));
+      const copy = action("Copiar enlace", ["M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7", "M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"], async (button) => {
+        const copied = await copyText(link);
+        status(copied ? "Enlace copiado" : "No se pudo copiar");
+        button.classList.toggle("on", copied);
+      });
+      copy.hidden = true;
+      const folder = action(result.board ? `En «${result.board}»` : "Poner en una carpeta", ["M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"], (button) => {
+        window.clearTimeout(toastTimer);
+        void openPicker(button.getBoundingClientRect(), async (boardId) => {
+          hideToastSoon();
+          if (!boardId) return;
+          const outcome = await send({ type: "LUMINA_COLLECT", id: result.id, collectionId: boardId }).catch((error) => ({ error: error?.message }));
+          status(outcome?.error ? "No se pudo poner en la carpeta" : `En «${outcome.board}»`);
+          button.classList.toggle("on", !outcome?.error);
+        });
+      });
+      folder.classList.toggle("on", Boolean(result.board));
       const editor = () => {
         window.clearTimeout(toastTimer);
         const area = document.createElement("textarea");
@@ -607,35 +650,71 @@
           if (!area.value.trim()) return;
           saveNote.disabled = true;
           // En un recorte, la nota va pegada a ese subrayado; si no, a la fuente.
-          const outcome = await send(result.clip ? { type: "LUMINA_CLIP_NOTE", id: result.id, quote: result.clip, note: area.value.trim() } : { type: "LUMINA_ADD_NOTE", id: result.id, note: area.value.trim() });
+          const outcome = await send(result.clip ? { type: "LUMINA_CLIP_NOTE", id: result.id, quote: result.clip, note: area.value.trim() } : { type: "LUMINA_ADD_NOTE", id: result.id, note: area.value.trim() }).catch((error) => ({ error: error?.message || "No se pudo guardar la nota." }));
           if (outcome?.error) { saveNote.disabled = false; detail.className = "detail error"; detail.textContent = outcome.error; return; }
-          noteArea.replaceChildren(); detail.className = "detail"; detail.textContent = "Nota guardada.";
-          toastTimer = window.setTimeout(() => toast.classList.remove("show"), 1800);
+          noteArea.replaceChildren(row); detail.textContent = ""; status("Nota guardada"); note.classList.add("on");
+          hideToastSoon(3000);
         });
         area.addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) saveNote.click(); event.stopPropagation(); });
-        saveRow.append(open, saveNote);
+        saveRow.append(document.createElement("span"), saveNote);
         noteArea.replaceChildren(area, saveRow);
         area.focus();
       };
-      addNote.addEventListener("click", editor);
-      const folder = document.createElement("button");
-      folder.className = "ghost"; folder.type = "button"; folder.textContent = result.board ? `📁 ${result.board}` : "📁 Carpeta";
-      folder.addEventListener("click", () => {
-        window.clearTimeout(toastTimer);
-        void openPicker(folder.getBoundingClientRect(), async (boardId) => {
-          if (!boardId) return;
-          const outcome = await send({ type: "LUMINA_COLLECT", id: result.id, collectionId: boardId }).catch((error) => ({ error: error?.message }));
-          folder.textContent = outcome?.error ? "No se pudo" : `📁 ${outcome.board}`;
-        });
+      const note = action("Añadir una nota", ["M12 20h9", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"], editor);
+      // Eliminar pide un segundo clic; va a Archivados, desde donde se puede recuperar.
+      const trash = action("Eliminar de Lúmina", [], async (button) => {
+        if (!button.classList.contains("confirm")) { button.classList.add("confirm"); button.textContent = "¿Eliminar?"; button.setAttribute("aria-label", "Pulsa otra vez para eliminarlo"); return; }
+        button.disabled = true;
+        const reply = await send({ type: "LUMINA_ARCHIVE", id: result.id }).catch((error) => ({ error: error?.message || "No se pudo eliminar." }));
+        showToast(reply?.error ? { error: reply.error, heading: "No se pudo eliminar" } : { notice: "Eliminado de tu Lúmina. Está en Archivados por si lo necesitas." });
       });
-      row.append(open, folder, addNote);
+      trash.classList.add("trash");
+      trash.replaceChildren(trashIcon());
+      const row = document.createElement("div");
+      row.className = "saved-actions";
+      // Lo que quedó en espera por falta de conexión aún no tiene ficha: no hay nada que abrir ni mover.
+      if (result.id) row.append(open, copy, folder, note, trash);
       noteArea.append(row);
-      if (result.askNote) editor();
+      paint(result);
+      if (result.id) {
+        let tries = 0;
+        const refresh = async () => {
+          tries += 1;
+          const state = await send({ type: "LUMINA_ITEM", id: result.id }).catch(() => null);
+          if (!state || state.error || !row.isConnected && !noteArea.querySelector("textarea")) return;
+          paint(state);
+          if (state.analyzing && tries < 20 && toast.classList.contains("show")) window.setTimeout(refresh, 2500);
+        };
+        void refresh();
+      }
+      if (result.askNote && result.id) editor();
     }
+    if (result?.heading) header.querySelector("span").textContent = result.heading;
     toast.classList.add("show");
-    if (!result?.askNote || result?.error) toastTimer = window.setTimeout(() => { if (!toast.matches(":hover") && !toast.querySelector("textarea")) toast.classList.remove("show"); }, result?.error ? 6000 : result?.analyzing ? 30000 : 4000);
+    hideToastSoon(result?.error || result?.notice ? 6000 : TOAST_TIME);
   }
-  toast.addEventListener("mouseleave", () => { if (!toast.querySelector("textarea")) toastTimer = window.setTimeout(() => toast.classList.remove("show"), 2500); });
+  const TOAST_TIME = 10_000;
+  // Se va solo, salvo que tengas el cursor encima, estés escribiendo una nota o eligiendo carpeta.
+  function hideToastSoon(ms = TOAST_TIME) {
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      if (picker.classList.contains("show")) hideToastSoon(3000);
+      else if (!toast.matches(":hover") && !toast.querySelector("textarea")) toast.classList.remove("show");
+    }, ms);
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch {
+      // En páginas sin https el navegador no ofrece el portapapeles: se copia a la antigua.
+      const area = document.createElement("textarea");
+      area.value = text; area.style.cssText = "position:fixed;opacity:0";
+      shadow.append(area); area.select();
+      const done = document.execCommand("copy");
+      area.remove();
+      return done;
+    }
+  }
+  toast.addEventListener("mouseleave", () => hideToastSoon(4000));
 
   // ---------- Botón dentro de la barra de acciones de cada tweet ----------
   function decorateTweets() {

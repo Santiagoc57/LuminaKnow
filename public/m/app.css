@@ -223,3 +223,10 @@ body:has(.ask-bar) { padding-bottom: calc(190px + env(safe-area-inset-bottom)); 
 .ideas .tag { min-height: 36px; padding: 7px 14px; line-height: 1.3; text-align: left; }
 /* Con el teclado abierto, la barra de abajo se aparta. */
 @media (max-height: 600px) and (max-width: 560px) { .dock { display: none; } .ask-bar { bottom: 10px; } body:has(.ask-bar) { padding-bottom: 80px; } }
+
+/* Al compartir un post de X: imagen o texto, y si se traen los comentarios. */
+.save-x { display: grid; gap: 6px; }
+.save-x[hidden] { display: none; }
+.save-replies { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; }
+.save-replies input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.save-replies span { display: grid; }

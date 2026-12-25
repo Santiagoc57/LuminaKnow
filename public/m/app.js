@@ -539,13 +539,19 @@
     bar.setAttribute("role", "dialog");
     bar.setAttribute("aria-label", "Guardado");
     bar.innerHTML = `<div class="save-head"><p class="save-state" role="status">En espera…</p><button class="link" data-done>Listo</button></div>
+      <div class="save-x" hidden>
+        <small class="muted">Mostrar como</small>
+        <div class="chips"><button class="chip active" data-card="image" aria-pressed="true">Imagen</button><button class="chip" data-card="text" aria-pressed="false">Texto</button></div>
+        <label class="save-replies"><input type="checkbox"><span>Con comentarios<small class="muted">Los trae Firefox cuando lo abras en tu Mac</small></span></label>
+      </div>
       ${folders.length ? `<small class="muted">Espacio</small><div class="chips">${folders.map((folder) => `<button class="chip" data-pick="${escapeHtml(folder.id)}"><i style="border-color:${escapeHtml(folder.color)}"></i>${escapeHtml(folder.name)}</button>`).join("")}</div>` : ""}
       <small class="muted">Etiquetas</small>
       <div class="save-tags"></div>
       <form class="save-tag-form"><input type="text" maxlength="40" placeholder="Buscar o crear etiqueta…" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="Etiqueta"><button>Añadir</button></form>`;
     document.body.appendChild(bar);
     const state = bar.querySelector(".save-state");
-    const input = bar.querySelector("input");
+    const input = bar.querySelector(".save-tag-form input");
+    const xOptions = bar.querySelector(".save-x");
     const tagBox = bar.querySelector(".save-tags");
     const paintTags = () => {
       const term = fold(input.value.trim());
@@ -571,9 +577,19 @@
       await core.organizeBatch(batch, { folderId: button.dataset.pick });
       void pushOps();
     }));
+    xOptions.querySelectorAll("[data-card]").forEach((button) => button.addEventListener("click", async () => {
+      xOptions.querySelectorAll("[data-card]").forEach((other) => { other.classList.toggle("active", other === button); other.setAttribute("aria-pressed", String(other === button)); });
+      await core.organizeBatch(batch, { card: { cardDisplay: button.dataset.card } });
+      void pushOps();
+    }));
+    xOptions.querySelector("input").addEventListener("change", async (event) => {
+      await core.organizeBatch(batch, { card: { withReplies: event.target.checked } });
+      void pushOps();
+    });
     const paintState = async () => {
       if (!bar.isConnected) { clearInterval(timer); return; }
       const now = await core.batchStatus(batch);
+      xOptions.hidden = !now.xPost;
       const many = now.sent + now.waiting + now.failed > 1;
       const text = now.failed ? `No se pudo guardar: ${now.error}`
         : now.waiting ? (connection.state === "online" ? (many ? `Enviando a tu Mac… (${now.sent} de ${now.sent + now.waiting})` : "Enviando a tu Mac…") : "En espera · se envía cuando tu Mac esté al alcance")
