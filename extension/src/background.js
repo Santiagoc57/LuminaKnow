@@ -267,7 +267,11 @@ async function readXPostInBackground(url, withThread = true) {
   finally { extensionApi.tabs.remove(tab.id).catch(() => {}); }
 }
 
-extensionApi.alarms.create("lumina-complete-x", { delayInMinutes: 1, periodInMinutes: 3 });
+// Este archivo se vuelve a ejecutar cada vez que el navegador despierta la extensión: el reloj solo se crea si no existe,
+// porque crearlo de nuevo lo reinicia y las rondas dejan de ir cada tres minutos.
+void extensionApi.alarms.get("lumina-complete-x").then((alarm) => {
+  if (!alarm) extensionApi.alarms.create("lumina-complete-x", { delayInMinutes: 1, periodInMinutes: 3 });
+});
 extensionApi.alarms.onAlarm.addListener((alarm) => { if (alarm.name === "lumina-complete-x") void completePhonePosts(); });
 
 async function captureStructured(data, options = {}) {
